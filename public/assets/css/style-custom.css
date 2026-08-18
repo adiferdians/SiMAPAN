@@ -53,6 +53,11 @@
     color: #2d2f36;
 }
 
+.ms {
+    width: 10px;
+    border-radius: 10px;
+}
+
 .ql-toolbar,
 .ql-container {
     position: relative !important;
@@ -251,6 +256,12 @@
     line-height: 21px !important;
 }
 
+/* Memaksa Zebra Striping (Baris Genap = Biru Muda) */
+.handsontable tbody tr:nth-child(even) > td {
+    background-color: #bdd6ee !important;
+    color: #000000 !important;
+}
+
 .handsontable tbody tr td.kolom-agenda.agenda-expanded {
     white-space: normal !important;
     overflow: visible !important;
@@ -266,7 +277,7 @@
 
 .handsontable table.htCore thead tr th,
 .handsontable th.colHeader {
-    background-color: #ababac !important;
+    background-color: #4575a2 !important;
     color: #ffffff !important;
     font-weight: bold !important;
 }
@@ -275,7 +286,7 @@
 .handsontable th.rowHeader,
 .handsontable table.htCore thead tr th:first-child,
 .handsontable th:empty {
-    background-color: #787879 !important;
+    background-color: #5b9bd5 !important;
     color: #ffffff !important;
     font-weight: bold !important;
 }
@@ -457,11 +468,11 @@ body.sidebar-icon-only .footer {
     color: white;
 }
 
-.dm-risalah{
+.dm-risalah {
     transform: translate3d(2px, 45px, 0px) !important;
     padding: 5px 0px 5px 0px;
 }
 
-.di-risalah{
+.di-risalah {
     padding: 0.5rem 1rem 0.5rem 1rem !important;
 }

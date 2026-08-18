@@ -56,8 +56,11 @@
                             <img src="assets/images/faces/user.png" alt="profile" />
                         </a>
                         <div class="dropdown-menu dropdown-menu-right navbar-dropdown" aria-labelledby="profileDropdown">
+                            <a class="dropdown-item" href="/profil" id="seting">
+                                <i class="ti-user text-primary"></i> Profil
+                            </a>
                             <a class="dropdown-item" href="/ubahPassword" id="seting">
-                                <i class="ti-settings text-primary"></i> Settings
+                                <i class="ti-settings text-primary"></i> Ubah Password
                             </a>
                             <a class="dropdown-item" href="#" id="logout">
                                 <i class="ti-power-off text-primary"></i> Logout
@@ -82,7 +85,7 @@
                         <div class="sidebar-profile-panel text-center w-100">
                             <!-- Foto Profil & Status -->
                             <div class="profile-avatar-wrapper mb-1 mx-auto">
-                                <img src="assets/images/faces/profil.jpg" alt="Profile" class="profile-avatar rounded-circle">
+                                <img src="{{ Auth::user()->foto_profil ? asset('storage/profile/' . Auth::user()->foto_profil) : asset('assets/images/faces/user.png') }}" alt="Profile" class="profile-avatar rounded-circle">
                             </div>
 
                             <!-- Role & Identitas -->

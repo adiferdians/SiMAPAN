@@ -6,6 +6,7 @@ use App\Models\Anggota;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
@@ -38,22 +39,23 @@ class AnggotaController extends Controller
     public function store(Request $request)
     {
         $validate = Validator::make($request->all(), [
-            'nama'   => 'required',
-            'nip'   => 'required',
-            'telepon'   => 'required',
-            'status'   => 'required',
-            'role'   => 'required',
-            'pangkat'   => 'required',
-            'jk'   => 'required',
-            'jabatan'   => 'required',
-            'email'   => 'required',
+            'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'nama'        => 'required',
+            'nip'         => 'required',
+            'telepon'     => 'required',
+            'status'      => 'required',
+            'role'        => 'required',
+            'pangkat'     => 'required',
+            'jk'          => 'required',
+            'jabatan'     => 'required',
+            'email'       => 'required|email',
         ]);
 
         if ($validate->fails()) {
             return response()->json([
                 'success' => false,
-                'error' => [
-                    'message' => 'Validation Vailed!!',
+                'error'   => [
+                    'message' => 'Validation Failed!!',
                     'details' => $validate->errors()->all()
                 ]
             ], 422);
@@ -62,28 +64,59 @@ class AnggotaController extends Controller
         DB::beginTransaction();
         try {
             $data = [
-                'nama' => $request->nama,
-                'nip' => $request->nip,
-                'telepon' => $request->telepon,
-                'status' => $request->status,
-                'role' => $request->role,
+                'nama'             => $request->nama,
+                'nip'              => $request->nip,
+                'telepon'          => $request->telepon,
+                'status'           => $request->status,
+                'role'             => $request->role,
                 'pangkat_golongan' => $request->pangkat,
-                'jk' => $request->jk,
-                'email' => $request->email,
-                'jabatan' => $request->jabatan,
-                'password' => Hash::make('dpd123'),
-                'created_at' => Carbon::now()->toDateTimeString(),
-                'updated_at' => Carbon::now()->toDateTimeString(),
+                'jk'               => $request->jk,
+                'email'            => $request->email,
+                'jabatan'          => $request->jabatan,
+                'updated_at'       => Carbon::now()->toDateTimeString(),
             ];
 
-            $request->id ? Anggota::where('id', $request->id)->update($data) : Anggota::insert($data);
+            // Cari data lama jika operasi UPDATE
+            $existingAnggota = $request->id ? Anggota::find($request->id) : null;
+
+            // Proses Upload File Foto
+            if ($request->hasFile('foto_profil')) {
+                // Hapus foto lama dari lokasi yang SAMA (folder 'profile')
+                if ($existingAnggota && $existingAnggota->foto_profil) {
+                    Storage::disk('public')->delete('profile/' . $existingAnggota->foto_profil);
+                }
+
+                $file = $request->file('foto_profil');
+                $filename = time() . '_' . $file->getClientOriginalName();
+
+                // Simpan file ke storage/app/public/profile
+                $file->storeAs('profile', $filename, 'public');
+
+                // PERBAIKAN: Masukkan ke key 'foto_profil' (bukan 'foto')
+                $data['foto_profil'] = $filename;
+            }
+
+            if ($request->id) {
+                Anggota::where('id', $request->id)->update($data);
+            } else {
+                $data['created_at'] = Carbon::now()->toDateTimeString();
+                Anggota::insert($data);
+            }
+
             DB::commit();
 
-            return response()->json(['success' => true, 'message' => 'Data berhasil diinputkan', 'data' => $data], 201);
+            return response()->json([
+                'success' => true,
+                'message' => 'Data berhasil diinputkan',
+                'data'    => $data
+            ], 200);
         } catch (\Exception $e) {
             DB::rollback();
 
-            return response()->json(['success' => false, 'messages' => $e->getMessage()], 400);
+            return response()->json([
+                'success'  => false,
+                'messages' => $e->getMessage()
+            ], 400);
         }
     }
 

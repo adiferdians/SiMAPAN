@@ -5,16 +5,9 @@
 
 <div class="content-wrapper">
     <div class="row">
-        <div class="col-md-6 grid-margin stretch-card">
-            <div class="card">
-                <div class="card-body">
-                    <div id="calendar"></div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6 grid-margin transparent">
+        <div class="col-md-12 grid-margin transparent">
             <div class="row">
-                <div class="col-md-6 mb-4 stretch-card transparent">
+                <div class="col-md-3 mb-4 stretch-card transparent">
                     <div class="card card-light-danger">
                         <div class="card-body">
                             <p class="mb-4">Jumlah Karyawan Cuti</p>
@@ -23,7 +16,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-6 mb-4 stretch-card transparent">
+                <div class="col-md-3 mb-4 stretch-card transparent">
                     <div class="card card-dark-blue">
                         <div class="card-body">
                             <p class="mb-4">Rapat Hari Ini</p>
@@ -32,9 +25,7 @@
                         </div>
                     </div>
                 </div>
-            </div>
-            <div class="row">
-                <div class="col-md-6 mb-4 mb-lg-0 stretch-card transparent">
+                <div class="col-md-3 mb-4 stretch-card transparent">
                     <div class="card card-warning">
                         <div class="card-body">
                             <p class="mb-4">Risalah Dalam Proses</p>
@@ -43,7 +34,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-6 stretch-card transparent">
+                <div class="col-md-3 mb-4 stretch-card transparent">
                     <div class="card card-success">
                         <div class="card-body">
                             <p class="mb-4">Risalah Terselesaikan</p>
@@ -51,6 +42,13 @@
                             <p>Dalam 30 Hari Terakhir</p>
                         </div>
                     </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-12 grid-margin stretch-card">
+            <div class="card">
+                <div class="card-body">
+                    <div id="calendar"></div>
                 </div>
             </div>
         </div>
@@ -62,23 +60,32 @@
     $(document).ready(function() {
         var calendarEl = document.getElementById('calendar');
         var calendar = new FullCalendar.Calendar(calendarEl, {
-            displayEventTime: false,
+            // 1. Tampilkan waktu event
+            displayEventTime: true,
+            dayMaxEvents: false,
+            // 2. Format tampilan jam (contoh: 14:30 atau 02:30 PM)
+            eventTimeFormat: { 
+                hour: '2-digit',
+                minute: '2-digit',
+                meridiem: false, // Ubah ke 'short' atau true jika ingin format AM/PM
+                hour12: false    // Gunakan format 24 jam
+            },
+
             events: '{{ route("kalender.agenda") }}',
             selectable: true,
-            dateClick: function(info) {
-                const tgl = info.dateStr; // Sudah bagus, menggunakan const
+            height: 'auto', 
+            handleWindowResize: true,
 
-                // Perbaikan: Gunakan axios.get yang lebih ringkas
+            dateClick: function(info) {
+                const tgl = info.dateStr;
                 axios.get(`/createRisalah?tgl_agenda=${tgl}`)
-                    // atau tetap menggunakan params:
-                    // axios.get('/createRisalah', { params: { tgl_agenda: tgl } }) 
                     .then(function(response) {
                         $('.modal-title').html("Tambahkan Risalah");
                         $('.modal-body').html(response.data);
                         $('#myModal').modal('show');
                     })
                     .catch(function(error) {
-                        console.error("Gagal memuat formulir risalah:", error); // Gunakan console.error
+                        console.error("Gagal memuat formulir risalah:", error);
                     });
             },
             eventClick: function(info) {
@@ -92,12 +99,16 @@
                         $('#myModal').modal('show');
                     })
                     .catch(function(error) {
-                        console.error("Gagal memuat data risalah:", error); // Gunakan console.error
+                        console.error("Gagal memuat data risalah:", error);
                     });
             }
         });
 
         calendar.render();
+
+        window.addEventListener('resize', function() {
+            calendar.updateSize();
+        });
     });
 </script>
 @endpush

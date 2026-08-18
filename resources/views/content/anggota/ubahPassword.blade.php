@@ -5,7 +5,7 @@
  <div class="content-wrapper">
      <div class="row">
          <div class="col-md-12 grid-margin stretch-card">
-             <div class="card title-card">
+             <div class="card">
                  <div class="card-body table-title">
                      <div class="judul">
                          <h3 class="font-weight-bold">Ubah Password</h3>

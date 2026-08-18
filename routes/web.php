@@ -9,6 +9,7 @@ use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\RuangRapatController;
 use App\Http\Controllers\UnitKerjaController;
+use App\Http\Controllers\ProfilController;
 
 /*
 |--------------------------------------------------------------------------
@@ -32,6 +33,8 @@ Route::get('/logout', [AuthController::class, 'logout']);
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [IndexController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/agenda', [IndexController::class, 'getAgenda'])->name('kalender.agenda');
+
+    Route::get('/profil', [ProfilController::class, 'index'])->name('profile.index');
 
     Route::get('/anggota', [AnggotaController::class, 'index']);
     Route::get('/createAnggota', [AnggotaController::class, 'createAnggota']);
@@ -59,6 +62,11 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/allData', [JadwalController::class, 'viewAllData']);
     Route::get('/dataJadwal', [JadwalController::class, 'allData']);
+    Route::get('/viewMasaSidang', [JadwalController::class, 'viewMS']);
+    Route::post('/simpanMasaSidang', [JadwalController::class, 'send'])->name('masaSidang.simpan');
+    Route::get('/getMasaSidangList', [JadwalController::class, 'getMasaSidangList']);
+    Route::get('/dataJadwal', [JadwalController::class, 'dataJadwal']);
+    Route::get('/getListTahun', [JadwalController::class, 'getListTahun']);
 
     Route::get('/laporan-harian', [LaporanController::class, 'index'])->name('laporan.index');
 

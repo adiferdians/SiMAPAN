@@ -23,6 +23,7 @@ return new class extends Migration
             $table->string('jabatan');
             $table->string('email')->unique();
             $table->string('password');
+            $table->string('foto');
             $table->rememberToken();
             $table->timestamps();
         });

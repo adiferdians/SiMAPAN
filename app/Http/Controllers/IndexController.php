@@ -52,7 +52,7 @@ class IndexController extends Controller
             $events[] = [
                 'id'    => $risalah->id,
                 'title' => $risalah->rapat,
-                'start' => $risalah->tgl,
+                'start' => \Carbon\Carbon::parse($risalah->tgl . ' ' . $risalah->jam)->toIso8601String(),
 
                 'backgroundColor' => $color,
                 'borderColor' => $color,
