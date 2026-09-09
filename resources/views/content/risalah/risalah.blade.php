@@ -187,136 +187,138 @@
      </div>
  </div>
 
-@endsection <!-- Pastikan ini penutup dari @section('content') -->
+ @endsection <!-- Pastikan ini penutup dari @section('content') -->
 
-@push('scripts')
-<script>
-    // 1. EVENT LISTENER: Harus di dalam $(function() {}) agar menunggu jQuery dimuat
-    $(function() {
-        $('#addRisalah').click(function() {
-            axios.get('/createRisalah')
-                .then(function(response) {
-                    $('.modal-title').html("Tambahkan Risalah");
-                    $('.modal-body').html(response.data);
-                    $('#myModal').modal('show');
-                })
-                .catch(function(error) {
-                    console.log(error);
-                });
-        });
+ @push('scripts')
+ <script>
+     // 1. EVENT LISTENER: Harus di dalam $(function() {}) agar menunggu jQuery dimuat
+     $(function() {
+         $('#addRisalah').click(function() {
+             axios.get('/createRisalah')
+                 .then(function(response) {
+                     $('.modal-title').html("Tambahkan Risalah");
+                     $('.modal-body').html(response.data);
+                     $('#myModal').modal('show');
+                 })
+                 .catch(function(error) {
+                     console.log(error);
+                 });
+         });
 
-        $('#exportRisalah').click(function() {
-            axios.get('/exportRisalah')
-                .then(function(response) {
-                    $('.modal-title').html("Export Data Risalah");
-                    $('.modal-body').html(response.data);
-                    $('#myModal').modal('show');
-                })
-                .catch(function(error) {
-                    console.log(error);
-                });
-        });
-    });
+         $('#exportRisalah').click(function() {
+             axios.get('/exportRisalah')
+                 .then(function(response) {
+                     $('.modal-title').html("Export Data Risalah");
+                     $('.modal-body').html(response.data);
+                     $('#myModal').modal('show');
+                 })
+                 .catch(function(error) {
+                     console.log(error);
+                 });
+         });
+     });
 
-    // 2. FUNGSI GLOBAL: HARUS DI LUAR $(function() {}) agar bisa dipanggil oleh atribut onclick="" di HTML
-    function viewRisalah(id) {
-        axios.get('/viewRisalah/' + id)
-            .then(function(response) {
-                $('.modal-title').html("Data Risalah");
-                $('.modal-body').html(response.data);
-                $('#myModal').modal('show');
-            })
-            .catch(function(error) {
-                console.log(error);
-            });
-    }
+     // 2. FUNGSI GLOBAL: HARUS DI LUAR $(function() {}) agar bisa dipanggil oleh atribut onclick="" di HTML
+     function viewRisalah(id) {
+         axios.get('/viewRisalah/' + id)
+             .then(function(response) {
+                 $('.modal-title').html("Data Risalah");
+                 $('.modal-body').html(response.data);
+                 $('#myModal').modal('show');
+             })
+             .catch(function(error) {
+                 console.log(error);
+             });
+     }
 
-    function editRisalah(id) {
-        axios.get('/editRisalah/' + id)
-            .then(function(response) {
-                $('.modal-title').html("Data Risalah");
-                $('.modal-body').html(response.data);
-                $('#myModal').modal('show');
-            })
-            .catch(function(error) {
-                console.log(error);
-            });
-    }
+     function editRisalah(id) {
+         axios.get('/editRisalah/' + id)
+             .then(function(response) {
+                 $('.modal-title').html("Data Risalah");
+                 $('.modal-body').html(response.data);
+                 $('#myModal').modal('show');
+             })
+             .catch(function(error) {
+                 console.log(error);
+             });
+     }
 
-    function changeStatus(status, id) {
-        Swal.fire({
-            title: 'Ubah status Risalah?',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Ubah'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                axios.post('/risalah/changeStatus/' + id, { status })
-                    .then(() => {
-                        Swal.fire({
-                            title: 'Success',
-                            position: 'top-end',
-                            icon: 'success',
-                            text: 'Status Risalah Diubah!',
-                            showConfirmButton: false,
-                            timer: 1500
-                        });
-                        setTimeout(() => location.reload(), 1600);
-                    })
-                    .catch((err) => {
-                        Swal.fire({
-                            title: 'Error',
-                            position: 'top-end',
-                            icon: 'error',
-                            text: err,
-                            showConfirmButton: false,
-                            timer: 1500
-                        });
-                    });
-            }
-        });
-    }
+     function changeStatus(status, id) {
+         Swal.fire({
+             title: 'Ubah status Risalah?',
+             icon: 'warning',
+             showCancelButton: true,
+             confirmButtonColor: '#3085d6',
+             cancelButtonColor: '#d33',
+             confirmButtonText: 'Ubah'
+         }).then((result) => {
+             if (result.isConfirmed) {
+                 axios.post('/risalah/changeStatus/' + id, {
+                         status
+                     })
+                     .then(() => {
+                         Swal.fire({
+                             title: 'Success',
+                             position: 'top-end',
+                             icon: 'success',
+                             text: 'Status Risalah Diubah!',
+                             showConfirmButton: false,
+                             timer: 1500
+                         });
+                         setTimeout(() => location.reload(), 1600);
+                     })
+                     .catch((err) => {
+                         Swal.fire({
+                             title: 'Error',
+                             position: 'top-end',
+                             icon: 'error',
+                             text: err,
+                             showConfirmButton: false,
+                             timer: 1500
+                         });
+                     });
+             }
+         });
+     }
 
-    function deleteRisalah(id) {
-        Swal.fire({
-            title: 'Apa anda yakin?',
-            text: "Data yang dihapus tidak dapat dipulihkan!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Hapus',
-            cancelButtonText: 'Batal',
-            reverseButtons: true
-        }).then((result) => {
-            if (result.isConfirmed) {
-                axios.post('deleteRisalah/' + id)
-                    .then(() => {
-                        Swal.fire({
-                            title: 'Success',
-                            position: 'top-end',
-                            icon: 'success',
-                            text: 'Data berhasil dihapus!',
-                            showConfirmButton: false,
-                            width: '400px',
-                            timer: 3000
-                        });
-                        setTimeout(() => location.reload(), 1600);
-                    })
-                    .catch((err) => {
-                        Swal.fire({
-                            title: 'Error',
-                            position: 'top-end',
-                            icon: 'error',
-                            text: err,
-                            showConfirmButton: false,
-                            width: '400px',
-                            timer: 3000
-                        });
-                    });
-            }
-        });
-    }
-</script>
-@endpush
+     function deleteRisalah(id) {
+         Swal.fire({
+             title: 'Apa anda yakin?',
+             text: "Data yang dihapus tidak dapat dipulihkan!",
+             icon: 'warning',
+             showCancelButton: true,
+             confirmButtonText: 'Hapus',
+             cancelButtonText: 'Batal',
+             reverseButtons: true
+         }).then((result) => {
+             if (result.isConfirmed) {
+                 axios.post('deleteRisalah/' + id)
+                     .then(() => {
+                         Swal.fire({
+                             title: 'Success',
+                             position: 'top-end',
+                             icon: 'success',
+                             text: 'Data berhasil dihapus!',
+                             showConfirmButton: false,
+                             width: '400px',
+                             timer: 3000
+                         });
+                         setTimeout(() => location.reload(), 1600);
+                     })
+                     .catch((err) => {
+                         Swal.fire({
+                             title: 'Error',
+                             position: 'top-end',
+                             icon: 'error',
+                             text: err,
+                             showConfirmButton: false,
+                             width: '400px',
+                             timer: 3000
+                         });
+                     });
+             }
+         });
+     }
+ </script>
+ @endpush
  @endsection
