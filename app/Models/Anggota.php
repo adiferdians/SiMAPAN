@@ -11,5 +11,9 @@ class Anggota extends Authenticatable
 {
     use HasFactory;
     use HasApiTokens, Notifiable;
-    protected $table = 'anggotas';
+    protected $fillable = [
+        'nama',
+        'email',
+        'password',
+    ];
 }

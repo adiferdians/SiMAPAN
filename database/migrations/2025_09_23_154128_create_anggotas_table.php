@@ -14,17 +14,17 @@ return new class extends Migration
         Schema::create('anggotas', function (Blueprint $table) {
             $table->id();
             $table->string('nama');
-            $table->string('nip');
-            $table->string('telepon');
-            $table->string('status');
-            $table->string('role');
-            $table->string('jk');
-            $table->string('pangkat_golongan');
-            $table->string('jabatan');
+            $table->string('nip')->nullable();
+            $table->string('telepon')->nullable();
+            $table->string('status')->nullable();
+            $table->string('role')->nullable();
+            $table->string('jk')->nullable();
+            $table->string('pangkat_golongan')->nullable();
+            $table->string('jabatan')->nullable();
             $table->string('email')->unique();
             $table->string('password');
-            $table->string('foto');
-            $table->rememberToken();
+            $table->string('foto')->nullable();
+            $table->rememberToken()->nullable();
             $table->timestamps();
         });
     }

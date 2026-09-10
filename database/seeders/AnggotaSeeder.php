@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Support\Facades\Hash;
 use App\Models\Anggota;
 use Illuminate\Database\Seeder;
 
@@ -13,6 +14,15 @@ class AnggotaSeeder extends Seeder
      */
     public function run(): void
     {
+        // User default (Admin)
+        Anggota::updateOrCreate(
+            ['email' => 'admin@gmail.com'],
+            [
+                'nama'     => 'Administrator',
+                'password' => Hash::make('admin123'),
+            ]
+        );
+
         Anggota::factory()->count(20)->create();
     }
 }
