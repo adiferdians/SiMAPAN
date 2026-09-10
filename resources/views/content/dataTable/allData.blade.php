@@ -37,7 +37,6 @@
                                 <i class="mdi mdi-filter-variant mr-1"></i> Pilih Tahun
                             </button>
                             <div class="dropdown-menu dropdown-menu-right" id="dropdownMenuTahun" aria-labelledby="btnDropdownTahun">
-                                <!-- Opsi tahun akan di-render otomatis via JavaScript -->
                                 <span class="dropdown-item text-muted">Memuat...</span>
                             </div>
                         </div>
@@ -65,7 +64,6 @@
 <script>
     let hotInstance = null;
 
-    // Fungsi membuka modal
     function viewMasaSidang() {
         axios.get('/viewMasaSidang')
             .then(function(response) {
@@ -84,10 +82,46 @@
         $(this).find('.modal-dialog').addClass('modal-xl');
     });
 
+    // 1. Fungsi Mengambil Data Berdasarkan Tahun
+    function loadJadwalByTahun(tahun) {
+        axios.get(`/dataJadwal?tahun=${tahun}`)
+            .then(res => {
+                const data = Array.isArray(res.data) ? res.data : (res.data.data || []);
+                hotInstance.loadData(data);
+            })
+            .catch(err => {
+                console.error('Gagal memuat data jadwal tahun ' + tahun, err);
+                hotInstance.loadData([]);
+            });
+    }
+
+    // 2. Fungsi Mengisi Menu Dropdown Tahun Dinamis
+    function initDropdownTahun() {
+        axios.get('/getListTahun')
+            .then(response => {
+                const years = response.data;
+                const container = $('#dropdownMenuTahun');
+                container.empty();
+
+                if (!years || years.length === 0) {
+                    container.append('<span class="dropdown-item text-muted">Tidak ada data tahun</span>');
+                    return;
+                }
+
+                years.forEach(tahun => {
+                    container.append(`<a class="dropdown-item item-tahun" href="javascript:void(0)" data-tahun="${tahun}">${tahun}</a>`);
+                });
+            })
+            .catch(err => {
+                console.error('Gagal memuat list tahun:', err);
+                $('#dropdownMenuTahun').html('<span class="dropdown-item text-danger">Gagal memuat data</span>');
+            });
+    }
+
     document.addEventListener("DOMContentLoaded", function() {
         const container = document.getElementById('excel-table');
 
-        // 1. Inisialisasi Handsontable
+        // Inisialisasi Handsontable
         hotInstance = new Handsontable(container, {
             data: [],
             rowHeaders: true,
@@ -164,7 +198,6 @@
             licenseKey: 'non-commercial-and-evaluation'
         });
 
-        // 2. Fungsi Load Data Jadwal
         function loadJadwalByMasaSidang(sidangId) {
             axios.get(`/dataJadwal?masa_sidang_id=${sidangId}`)
                 .then(res => {
@@ -177,7 +210,6 @@
                 });
         }
 
-        // 3. Fungsi Ubah Tampilan Tombol Aktif
         function setActiveButton(sidangId) {
             $('.btn-filter-ms').each(function() {
                 const btn = $(this);
@@ -194,7 +226,7 @@
             });
         }
 
-        // 4. Inisialisasi Deteksi Masa Sidang Paling Baru saat Load Halaman
+        // Ambil Data Masa Sidang Awal
         axios.get('/getMasaSidangList')
             .then(response => {
                 const defaultId = response.data.default_active_id || 1;
@@ -207,69 +239,30 @@
                 loadJadwalByMasaSidang(1);
             });
 
-        // 5. Handler Klik Tombol Filter
+        // EKSEKUSI PENGAMBILAN DATA TAHUN DI SINI
+        initDropdownTahun();
+
+        // Handler Filter Masa Sidang
         $('.btn-filter-ms').on('click', function() {
             const selectedId = $(this).data('id');
             setActiveButton(selectedId);
             loadJadwalByMasaSidang(selectedId);
+            $('#btnDropdownTahun').html(`<i class="mdi mdi-filter-variant mr-1"></i> Pilih Tahun`);
         });
-    });
 
-    // 1. Fungsi Mengambil Data Berdasarkan Tahun
-    function loadJadwalByTahun(tahun) {
-        axios.get(`/dataJadwal?tahun=${tahun}`)
-            .then(res => {
-                const data = Array.isArray(res.data) ? res.data : (res.data.data || []);
-                hotInstance.loadData(data);
-            })
-            .catch(err => {
-                console.error('Gagal memuat data jadwal tahun ' + tahun, err);
-                hotInstance.loadData([]);
-            });
-    }
+        // Handler Klik Item Dropdown Tahun
+        $(document).on('click', '.item-tahun', function(e) {
+            e.preventDefault();
+            const selectedYear = $(this).data('tahun');
 
-    // 2. Fungsi Mengisi Menu Dropdown Tahun Dinamis
-    function initDropdownTahun() {
-        axios.get('/getListTahun')
-            .then(response => {
-                const years = response.data;
-                const container = $('#dropdownMenuTahun');
-                container.empty();
+            $('#btnDropdownTahun').html(`<i class="mdi mdi-filter-variant mr-1"></i> Tahun ${selectedYear}`);
 
-                if (years.length === 0) {
-                    container.append('<span class="dropdown-item text-muted">Tidak ada data tahun</span>');
-                    return;
-                }
+            // Matikan tombol masa sidang yang sedang aktif
+            $('.btn-filter-ms').removeClass('btn-info active').addClass('btn-outline-info');
+            $('.btn-filter-ms i').removeClass('mdi-calendar-text').addClass('mdi-calendar-blank');
 
-                years.forEach(tahun => {
-                    container.append(`<a class="dropdown-item item-tahun" href="javascript:void(0)" data-tahun="${tahun}">${tahun}</a>`);
-                });
-            })
-            .catch(err => {
-                console.error('Gagal memuat list tahun:', err);
-                $('#dropdownMenuTahun').html('<span class="dropdown-item text-danger">Gagal memuat</span>');
-            });
-    }
-
-    // 3. Event Handler saat Salah Satu Tahun Dipilih
-    $(document).on('click', '.item-tahun', function(e) {
-        e.preventDefault();
-        const selectedYear = $(this).data('tahun');
-
-        // Update label tombol dropdown
-        $('#btnDropdownTahun').html(`<i class="mdi mdi-filter-variant mr-1"></i> Tahun ${selectedYear}`);
-
-        // Nonaktifkan style aktif pada button group masa sidang
-        $('.btn-filter-ms').removeClass('btn-info active').addClass('btn-outline-info');
-        $('.btn-filter-ms i').removeClass('mdi-calendar-text').addClass('mdi-calendar-blank');
-
-        // Load data jadwal setahun penuh
-        loadJadwalByTahun(selectedYear);
-    });
-
-    // 4. Reset Label Dropdown saat Tombol Masa Sidang Diklik Kembali
-    $('.btn-filter-ms').on('click', function() {
-        $('#btnDropdownTahun').html(`<i class="mdi mdi-filter-variant mr-1"></i> Pilih Tahun`);
+            loadJadwalByTahun(selectedYear);
+        });
     });
 </script>
 @endpush
