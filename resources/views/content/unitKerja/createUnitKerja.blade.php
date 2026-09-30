@@ -1,19 +1,13 @@
                   <div>
-                      <div class="col-md-6 grid-margin stretch-card">
-                          <div class="card">
-                              <div class="card-body">
-                                  <div class="form-group">
-                                      <label for="nama">Nama Unit Kerja</label>
-                                      <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama Unit Kerja">
-                                  </div>
+                      <div class="card">
+                          <div class="card-body">
+                              <div class="form-group">
+                                  <label for="nama">Nama Unit Kerja</label>
+                                  <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama Unit Kerja">
                               </div>
-                          </div>
-                          <div class="card">
-                              <div class="card-body">
-                                  <div class="form-group">
-                                      <label for="Pangkat">Deskripsi</label>
-                                      <input type="text" class="form-control form-control-sm" id="deskripsi" placeholder="Deskripsi">
-                                  </div>
+                              <div class="form-group">
+                                  <label for="Pangkat">Deskripsi</label>
+                                  <input type="text" class="form-control form-control-sm" id="deskripsi" placeholder="Deskripsi">
                               </div>
                           </div>
                       </div>
@@ -28,7 +22,7 @@
                           $('#myModal').modal('hide');
                       })
 
- form-control-sm                      $('#store').click(function() {
+                      form - control - sm $('#store').click(function() {
                           const nama = $('#nama').val();
                           const deskripsi = $('#deskripsi').val();
 

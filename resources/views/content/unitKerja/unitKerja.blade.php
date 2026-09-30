@@ -71,7 +71,7 @@
          axios.get('/create-unit-kerja')
              .then(function(response) {
                  $('.modal-title').html("Tambahkan Unit Kerja");
-                 $(".modal-dialog");
+                 $(".modal-dialog").removeClass('modal-xl');
                  $('.modal-body').html(response.data);
                  $('#myModal').modal('show');
              })
@@ -84,7 +84,7 @@
          axios.get('/edit-unit-kerja/' + id)
              .then(function(response) {
                  $('.modal-title').html("Data Unit Kerja");
-                 $(".modal-dialog");
+                 $(".modal-dialog").removeClass('modal-xl');
                  $('.modal-body').html(response.data);
                  $('#myModal').modal('show');
              })
