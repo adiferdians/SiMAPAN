@@ -1,23 +1,15 @@
                   <div>
-                      <div class="col-md-4 grid-margin stretch-card">
+                      <div class="grid-margin stretch-card">
                           <div class="card">
                               <div class="card-body">
                                   <div class="form-group">
                                       <label for="nama">Nama Ruangan</label>
                                       <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama Ruangan">
                                   </div>
-                              </div>
-                          </div>
-                          <div class="card">
-                              <div class="card-body">
                                   <div class="form-group">
                                       <label for="Pangkat">Lantai</label>
                                       <input type="text" class="form-control form-control-sm" id="lantai" placeholder="Lantai">
                                   </div>
-                              </div>
-                          </div>
-                          <div class="card">
-                              <div class="card-body">
                                   <div class="form-group">
                                       <label for="gedung">Lokasi</label>
                                       <input

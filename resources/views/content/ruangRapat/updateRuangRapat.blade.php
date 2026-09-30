@@ -1,5 +1,5 @@
                   <div>
-                      <div class="col-md-4 grid-margin stretch-card">
+                      <div class="grid-margin stretch-card">
                           <div class="card">
                               <div class="card-body">
                                   <div class="form-group">
@@ -7,18 +7,10 @@
                                       <input type="text" id="id" value="{{$ruang[0]->id}}" hidden>
                                       <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama Ruangan" value="{{$ruang[0]->nama}}">
                                   </div>
-                              </div>
-                          </div>
-                          <div class="card">
-                              <div class="card-body">
                                   <div class="form-group">
                                       <label for="Pangkat">Lantai</label>
                                       <input type="text" class="form-control form-control-sm" id="lantai" placeholder="Lantai" value="{{$ruang[0]->lantai}}">
                                   </div>
-                              </div>
-                          </div>
-                          <div class="card">
-                              <div class="card-body">
                                   <div class="form-group">
                                       <label for="tempat">Lokasi</label>
                                       <input

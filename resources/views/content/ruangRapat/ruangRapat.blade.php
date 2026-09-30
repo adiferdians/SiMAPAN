@@ -76,7 +76,7 @@
          axios.get('/create-ruang-rapat')
              .then(function(response) {
                  $('.modal-title').html("Tambahkan Ruang Rapat");
-                 $(".modal-dialog");
+                 $(".modal-dialog").removeClass('modal-xl');
                  $('.modal-body').html(response.data);
                  $('#myModal').modal('show');
              })
@@ -89,7 +89,7 @@
          axios.get('/viewAnggota/' + id)
              .then(function(response) {
                  $('.modal-title').html("Data Anggota");
-                 $(".modal-dialog");
+                 $(".modal-dialog").removeClass('modal-xl');
                  $('.modal-body').html(response.data);
                  $('#myModal').modal('show');
              })
