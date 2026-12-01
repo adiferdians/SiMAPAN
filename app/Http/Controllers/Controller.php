@@ -17,9 +17,9 @@ class Controller extends BaseController
      * Validasi input. Mengembalikan JsonResponse 422 (format lama yang dibaca frontend:
      * error.details) bila gagal, atau null bila lolos.
      */
-    protected function validateJson(array $data, array $rules): ?JsonResponse
+    protected function validateJson(array $data, array $rules, array $messages = []): ?JsonResponse
     {
-        $validator = Validator::make($data, $rules);
+        $validator = Validator::make($data, $rules, $messages);
 
         return $validator->fails() ? $this->validationFailed($validator) : null;
     }

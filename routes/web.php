@@ -6,7 +6,6 @@ use App\Http\Controllers\RisalahController;
 use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\JadwalController;
-use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\RuangRapatController;
 use App\Http\Controllers\UnitKerjaController;
 use App\Http\Controllers\ProfilController;
@@ -30,8 +29,8 @@ use App\Http\Controllers\NotifikasiController;
 Route::get('/{path?}', [AuthController::class, 'index'])
     ->where('path', 'l051n|')
     ->name('login');
-Route::post('/auth', [AuthController::class, 'auth']);
-Route::get('/logout', [AuthController::class, 'logout']);
+Route::post('/auth', [AuthController::class, 'auth'])->middleware('throttle:login');
+Route::post('/logout', [AuthController::class, 'logout']);
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [IndexController::class, 'index'])->name('dashboard');
@@ -51,7 +50,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/createAnggota', [AnggotaController::class, 'createAnggota']);
     Route::post('/storeAnggota', [AnggotaController::class, 'store']);
     Route::post('/storeAnggota/{id}', [AnggotaController::class, 'store']);
-    Route::post('/ubahStatustoreAnggota/{id}', [AnggotaController::class, 'ubahStatus']);
     Route::get('/viewAnggota/{id}', [AnggotaController::class, 'showAnggota']);
     Route::get('/editAnggota/{id}', [AnggotaController::class, 'editAnggota']);
     Route::post('deleteAnggota/{id}', [AnggotaController::class, 'destroyAnggota']);
@@ -75,6 +73,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/deleteRisalah/{id}', [RisalahController::class, 'destroyRisalah']);
     Route::get('/exportRisalah', [RisalahController::class, 'export']);
     Route::post('/getExport', [RisalahController::class, 'exportExcel'])->name('risalah.export');
+    Route::post('/risalah/{id}/penyelesaian', [RisalahController::class, 'simpanPenyelesaian'])->whereNumber('id');
     Route::post('/risalah/{id}/lampiran', [LampiranController::class, 'store'])->whereNumber('id');
     Route::get('/risalah/lampiran/{id}/unduh', [LampiranController::class, 'download'])->whereNumber('id');
     Route::post('/risalah/lampiran/{id}/hapus', [LampiranController::class, 'destroy'])->whereNumber('id');
@@ -86,7 +85,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/dataJadwal', [JadwalController::class, 'dataJadwal']);
     Route::get('/getListTahun', [JadwalController::class, 'getListTahun']);
 
-    Route::get('/laporan-harian', [LaporanController::class, 'index'])->name('laporan.index');
 
     Route::get('/ruang-rapat', [RuangRapatController::class, 'index']);
     Route::get('/create-ruang-rapat', [RuangRapatController::class, 'createRuangRapat']);

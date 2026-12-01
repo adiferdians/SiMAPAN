@@ -40,6 +40,9 @@
      </div>
  </div>
 
+ @endsection
+
+ @push('scripts')
  <script>
      $(function() {
          $('#lama').focus();
@@ -165,4 +168,4 @@
          }
      });
  </script>
- @endsection
+ @endpush

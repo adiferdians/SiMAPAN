@@ -96,6 +96,9 @@ class JadwalController extends Controller
                     ]
                 );
             }
+
+            // Label masa sidang / masa reses di risalah mengikuti periode yang baru
+            \App\Models\Risalah::sinkronMasaSidang();
         });
 
         return response()->json([
@@ -171,10 +174,8 @@ class JadwalController extends Controller
                 return response()->json([]);
             }
 
-            $start = $ms->start_date;
-            $end = $ms->end_date ?: Carbon::now()->toDateString();
-
-            $query->whereBetween('tgl', [$start, $end]);
+            // termasuk masa reses sesudahnya
+            $ms->terapkanRentang($query);
         }
 
         $data = $query->orderBy('tgl', 'asc')->get();

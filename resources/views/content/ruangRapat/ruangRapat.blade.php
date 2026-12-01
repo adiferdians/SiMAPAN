@@ -13,7 +13,7 @@
                          <h3 class="font-weight-bold">Data Ruang Rapat</h3>
                      </div>
                      <div>
-                         @if (session('role') === 'admin')
+                         @if (auth()->user()?->role === 'admin')
                          <button type="button" id="addAnggota" class="btn btn-info"><i class="mdi mdi-account-plus"></i> Input Data</button>
                          @endif
                      </div>
@@ -51,7 +51,7 @@
                                      <td class="font-weight-bold">{{$item->nama}}</td>
                                      <td class="font-weight-bold">{{$item->gedung}}</td>
                                      <td class="font-weight-bold">{{$item->lantai}}</td>
-                                     @if (session('role') === 'admin')
+                                     @if (auth()->user()?->role === 'admin')
                                      <td style="display: flex; justify-content: center;">
                                          <button type="button" class="btn btn-action btn-outline-info" onclick="editRuangRapat({{$item->id}})" title="Ubah" aria-label="Ubah"><i class="mdi mdi-pencil"></i></button>
                                          <button type="button" class="btn btn-action btn-outline-danger" onclick="deleteAnggota({{$item->id}})" title="Hapus" aria-label="Hapus"><i class="mdi mdi-delete-forever"></i></button>
@@ -111,7 +111,7 @@
      function editRuangRapat(id) {
          axios.get('/edit-ruang-rapat/' + id)
              .then(function(response) {
-                 $('.modal-title').html("Data Ruang Rapat");
+                 $('.modal-title').html("Ubah Ruang Rapat");
                  $(".modal-dialog").removeClass('modal-xl');
                  $('.modal-body').html(response.data);
                  $('#myModal').modal('show');

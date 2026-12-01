@@ -223,7 +223,7 @@ class FiturBaruTest extends TestCase
         $ms2 = MasaSidang::where('nama', 'MS II')->first();
         $res = $this->asAdmin()->getJson('/dashboard/beban-kerja?masa_sidang_id=' . $ms2->id)->assertOk();
         $this->assertSame(3, $res->json('maks'));
-        $this->assertSame(['nama' => 'Budi', 'perekam' => 2, 'transkrip' => 1, 'editor' => 0, 'total' => 3], $res->json('data.0'));
+        $this->assertSame(['nama' => 'Budi', 'perekam' => 2, 'transkrip' => 1, 'editor' => 0, 'total' => 3, 'menit_transkrip' => 0], $res->json('data.0'));
         $this->assertNotContains('Lama', array_column($res->json('data'), 'nama'));
 
         $this->asAdmin()->get('/dashboard')->assertOk()->assertSee('Kinerja Pegawai');
@@ -309,7 +309,7 @@ class FiturBaruTest extends TestCase
     public function test_cuti_crud_dan_terpakai_di_cek_bentrok(): void
     {
         $sari = $this->makeAnggota(['nama' => 'Sari']);
-        $this->asAdmin()->get("/anggota/{$sari->id}/cuti")->assertOk()->assertSee('Belum ada jadwal cuti');
+        $this->asAdmin()->get("/anggota/{$sari->id}/cuti")->assertOk()->assertSee('Belum ada riwayat cuti');
         $this->asAdmin()->postJson("/anggota/{$sari->id}/cuti", ['mulai' => '2026-11-18', 'selesai' => '2026-11-22', 'keterangan' => 'Cuti tahunan'])->assertCreated();
         $this->asAdmin()->postJson("/anggota/{$sari->id}/cuti", ['mulai' => '2026-11-22', 'selesai' => '2026-11-25'])->assertStatus(422); // tumpang
         $this->asAdmin()->postJson("/anggota/{$sari->id}/cuti", ['mulai' => '2026-11-25', 'selesai' => '2026-11-24'])->assertStatus(422); // terbalik

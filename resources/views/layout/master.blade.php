@@ -14,11 +14,8 @@
     <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
     @if (request()->is('allData'))
-    {{-- Handsontable (~1 MB) hanya dimuat di halaman Jadwal.
-         Versi dikunci ke 18.1.3: mulai v19.0 key 'non-commercial-and-evaluation'
-         ditolak dan grid diblokir layar "license key is invalid". --}}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/handsontable@18.1.3/dist/handsontable.full.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/handsontable@18.1.3/styles/ht-theme-main.min.css" />
+    {{-- Tabel Jadwal memakai Tabulator (lisensi MIT, ~400 KB), hanya dimuat di halaman ini. --}}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tabulator-tables@6.7.1/dist/css/tabulator.min.css">
     @endif
 
     <!-- Template & Plugin CSS -->
@@ -31,13 +28,23 @@
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/css/style-custom.css') }}?v={{ @filemtime(public_path('assets/css/style-custom.css')) }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/swal-app.css') }}?v={{ @filemtime(public_path('assets/css/swal-app.css')) }}">
 </head>
 
 <body>
     @php
-        $fotoProfil = Auth::user()?->foto_profil
-            ? asset('storage/profile/' . Auth::user()->foto_profil)
+        $akun = Auth::user();
+        $fotoProfil = $akun?->foto_profil
+            ? asset('storage/profile/' . $akun->foto_profil)
             : asset('assets/images/faces/user.png');
+        $fotoCadangan = asset('assets/images/faces/user.png');
+        // NIP 18 digit -> "19960802 202506 1 004"
+        $nipAkun = preg_replace('/\s+/', '', (string) $akun?->nip);
+        $nipAkun = preg_match('/^\d{18}$/', $nipAkun)
+            ? substr($nipAkun, 0, 8) . ' ' . substr($nipAkun, 8, 6) . ' ' . substr($nipAkun, 14, 1) . ' ' . substr($nipAkun, 15)
+            : $akun?->nip;
+        $roleAkun = $akun?->isAdmin() ? 'Admin' : 'Anggota';
+        [$statusAkun, $kelasStatusAkun, $ketStatusAkun] = $akun ? $akun->penandaStatus() : ['Aktif', 'ok', null];
     @endphp
     <!-- Progress bar tipis untuk setiap request AJAX & perpindahan halaman -->
     <div id="ajax-progress" aria-hidden="true"></div>
@@ -91,15 +98,28 @@
                         <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" id="profileDropdown" aria-label="Menu akun">
                             <img src="{{ $fotoProfil }}" alt="profile" />
                         </a>
-                        <div class="dropdown-menu dropdown-menu-end navbar-dropdown" aria-labelledby="profileDropdown">
+                        <div class="dropdown-menu dropdown-menu-end navbar-dropdown akun-menu" aria-labelledby="profileDropdown">
+                            <div class="akun-head">
+                                <img src="{{ $fotoProfil }}" alt="" onerror="this.src='{{ $fotoCadangan }}'">
+                                <div>
+                                    <strong title="{{ $akun?->nama }}">{{ $akun?->nama }}</strong>
+                                    <small title="{{ $akun?->jabatan }}">{{ $akun?->jabatan ?: '-' }}</small>
+                                    <span class="akun-role">{{ $roleAkun }}</span>
+                                </div>
+                            </div>
+                            <div class="dropdown-divider"></div>
                             <a class="dropdown-item" href="/profil">
-                                <i class="ti-user text-primary"></i> Profil
+                                <i class="mdi mdi-account-circle-outline"></i> Profil
+                            </a>
+                            <a class="dropdown-item" href="#" id="cutiSaya">
+                                <i class="mdi mdi-calendar-remove-outline"></i> Jadwal Cuti Saya
                             </a>
                             <a class="dropdown-item" href="/ubahPassword">
-                                <i class="ti-settings text-primary"></i> Ubah Password
+                                <i class="mdi mdi-lock-reset"></i> Ubah Password
                             </a>
-                            <a class="dropdown-item" href="#" id="logout">
-                                <i class="ti-power-off text-primary"></i> Logout
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item akun-keluar" href="#" id="logout">
+                                <i class="mdi mdi-logout"></i> Keluar
                             </a>
                         </div>
                     </li>
@@ -116,47 +136,49 @@
             <nav class="sidebar sidebar-offcanvas" id="sidebar">
                 <ul class="nav">
 
-                    <!-- MULAI: Papan Informasi Akun Sidebar -->
-                    <li class="nav-item w-100 px-3 py-3 mb-2 border-bottom profile-panel-item">
-                        <div class="sidebar-profile-panel text-center w-100">
-                            <!-- Foto Profil & Status -->
-                            <div class="profile-avatar-wrapper mb-1 mx-auto">
-                                <img src="{{ $fotoProfil }}" alt="Profile" class="profile-avatar rounded-circle">
-                            </div>
-
-                            <!-- Role & Identitas -->
-                            <div class="profile-role mb-2 ">
-                                <span class="badge badge-pill badge-custom-purple px-3 py-2 text-white">
-                                    {{ session('nama') }}
+                    <!-- MULAI: Papan Informasi Akun Sidebar (klik = buka profil) -->
+                    <li class="nav-item profile-panel-item">
+                        <a class="sidebar-profile-panel" href="/profil" title="Buka profil">
+                            <span class="sp-foto">
+                                <img src="{{ $fotoProfil }}" alt="Foto {{ $akun?->nama }}" onerror="this.src='{{ $fotoCadangan }}'">
+                                <i class="sp-dot {{ $kelasStatusAkun }}" title="{{ $statusAkun }}{{ $ketStatusAkun ? ' ' . $ketStatusAkun : '' }}"></i>
+                            </span>
+                            <span class="sp-info-wrap">
+                                <span class="sp-info">
+                                    <strong class="sp-nama">{{ $akun?->nama }}</strong>
+                                    <span class="sp-jabatan">{{ $akun?->jabatan ?: '-' }}</span>
+                                    <span class="sp-nip">{{ $nipAkun }}</span>
+                                    <span class="sp-badges">
+                                        <span class="sp-role">{{ $roleAkun }}</span>
+                                        <span class="sp-status {{ $kelasStatusAkun }}"><i class="mdi mdi-circle-medium"></i>{{ $statusAkun }}</span>
+                                    </span>
                                 </span>
-                            </div>
-                            <h5 class="profile-name font-weight-bold mb-1 text-dark" style="font-size: 0.8rem;">{{ session('jabatan') }}</h5>
-                            <p class="profile-title text-muted small mb-0" style="line-height: 1.3;">{{ session('nip') }}</p>
-                        </div>
+                            </span>
+                        </a>
                     </li>
                     <!-- AKHIR: Papan Informasi Akun Sidebar -->
 
                     <li class="nav-item @yield('Dashboard')">
                         <a class="nav-link" href="/dashboard">
-                            <i class="icon-grid menu-icon"></i>
+                            <i class="mdi mdi-view-dashboard-outline menu-icon"></i>
                             <span class="menu-title">Dashboard</span>
                         </a>
                     </li>
                     <li class="nav-item @yield('Risalah')">
                         <a class="nav-link" href="/risalah">
-                            <i class="ti-book menu-icon"></i>
+                            <i class="mdi mdi-book-open-page-variant-outline menu-icon"></i>
                             <span class="menu-title">Risalah</span>
                         </a>
                     </li>
                     <li class="nav-item @yield('Jadwal')">
                         <a class="nav-link" href="/allData">
-                            <i class="ti-notepad menu-icon"></i>
+                            <i class="mdi mdi-calendar-month-outline menu-icon"></i>
                             <span class="menu-title">Jadwal</span>
                         </a>
                     </li>
                     <li class="nav-item @yield('Anggota')">
                         <a class="nav-link" href="/anggota">
-                            <i class="ti-user menu-icon"></i>
+                            <i class="mdi mdi-account-multiple-outline menu-icon"></i>
                             <span class="menu-title">Anggota</span>
                         </a>
                     </li>
@@ -164,7 +186,7 @@
                     <!-- 1. DATA PENDUKUNG -->
                     <li class="nav-item @yield('Pendukung') menu-data-pendukung">
                         <a class="nav-link" data-bs-toggle="collapse" href="#form-elements" aria-expanded="false" aria-controls="form-elements">
-                            <i class="icon-columns menu-icon"></i>
+                            <i class="mdi mdi-database-outline menu-icon"></i>
                             <span class="menu-title">Data Pendukung</span>
                             <i class="menu-arrow"></i>
                         </a>
@@ -178,20 +200,20 @@
                     <!-- 2. MENU TERPISAH -->
                     <li class="nav-item @yield('Unit') menu-standalone-sub">
                         <a class="nav-link" href="/unit-kerja" title="Unit Kerja">
-                            <i class="ti-layout-grid2 menu-icon"></i>
+                            <i class="mdi mdi-office-building-outline menu-icon"></i>
                             <span class="menu-title">Unit Kerja</span>
                         </a>
                     </li>
                     <li class="nav-item @yield('Ruang') menu-standalone-sub">
                         <a class="nav-link" href="/ruang-rapat" title="Ruang Rapat">
-                            <i class="ti-location-pin menu-icon"></i>
+                            <i class="mdi mdi-map-marker-outline menu-icon"></i>
                             <span class="menu-title">Ruang Rapat</span>
                         </a>
                     </li>
-                    @if (session('role') === 'admin')
+                    @if (auth()->user()?->role === 'admin')
                     <li class="nav-item @yield('Sampah')">
                         <a class="nav-link" href="/sampah" title="Data Terhapus">
-                            <i class="ti-trash menu-icon"></i>
+                            <i class="mdi mdi-delete-outline menu-icon"></i>
                             <span class="menu-title">Data Terhapus</span>
                         </a>
                     </li>
@@ -233,11 +255,13 @@
     <!-- 3rd Party Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{{ asset('assets/js/swal-app.js') }}?v={{ @filemtime(public_path('assets/js/swal-app.js')) }}"></script>
+    <script src="{{ asset('assets/js/pilih-petugas.js') }}?v={{ @filemtime(public_path('assets/js/pilih-petugas.js')) }}"></script>
     <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/id.js"></script>
     @if (request()->is('allData'))
-    <script src="https://cdn.jsdelivr.net/npm/handsontable@18.1.3/dist/handsontable.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@6.7.1/dist/js/tabulator.min.js"></script>
     @endif
 
     <!-- Template Scripts -->
@@ -300,58 +324,7 @@
                 return Promise.reject(err);
             });
 
-            // Swal: gaya aplikasi.
-            // - Notifikasi singkat (tanpa tombol + timer / pojok) -> toast di kanan atas.
-            // - Dialog konfirmasi -> kartu membulat dengan tombol gaya aplikasi.
-            if (window.Swal) {
-                const SwalApp = Swal.mixin({
-                    showClass: { popup: 'swal-smooth-in', backdrop: 'swal2-backdrop-show', icon: 'swal2-icon-show' },
-                    hideClass: { popup: 'swal-smooth-out', backdrop: 'swal2-backdrop-hide', icon: 'swal2-icon-hide' },
-                    buttonsStyling: false,
-                    customClass: {
-                        popup: 'app-swal', title: 'app-swal-title', htmlContainer: 'app-swal-text', actions: 'app-swal-actions',
-                        confirmButton: 'btn app-swal-confirm', cancelButton: 'btn app-swal-cancel', denyButton: 'btn app-swal-cancel',
-                    },
-                });
-                const JUDUL = { 'success...': 'Berhasil', 'success': 'Berhasil', 'berhasil...': 'Berhasil', 'berhasil!': 'Berhasil', 'error': 'Gagal', 'error...': 'Gagal', 'oops...': 'Gagal' };
-                const asliFire = SwalApp.fire.bind(SwalApp);
-                SwalApp.fire = function(...args) {
-                    let o = args[0];
-                    if (typeof o !== 'object' || o === null) o = { title: args[0], text: args[1], icon: args[2] };
-                    o = Object.assign({}, o);
-                    if (typeof o.title === 'string') o.title = JUDUL[o.title.trim().toLowerCase()] || o.title;
-                    if (Array.isArray(o.text)) o.text = o.text.join(' ');
-
-                    const tanpaTombol = o.showConfirmButton === false && !o.showCancelButton;
-                    const diPojok = o.position && o.position !== 'center';
-                    if (o.toast || (tanpaTombol && (diPojok || o.timer))) {
-                        delete o.width;
-                        return asliFire(Object.assign(o, {
-                            toast: true, position: 'top-end', showConfirmButton: false,
-                            timer: o.timer || 2600, timerProgressBar: true,
-                            showClass: { popup: 'app-toast-in' }, hideClass: { popup: 'app-toast-out' },
-                            customClass: { popup: 'app-toast', title: 'app-toast-title', htmlContainer: 'app-toast-text', timerProgressBar: 'app-toast-bar' },
-                            didOpen: (el) => {
-                                el.addEventListener('mouseenter', Swal.stopTimer);
-                                el.addEventListener('mouseleave', Swal.resumeTimer);
-                            },
-                        }));
-                    }
-
-                    // Dialog: tombol hapus / keluar berwarna merah
-                    const teksOk = String(o.confirmButtonText || '').toLowerCase();
-                    const bahaya = o.icon === 'warning' && /hapus|keluar|ya, hapus|delete/.test(teksOk);
-                    o.customClass = Object.assign({
-                        popup: 'app-swal', title: 'app-swal-title', htmlContainer: 'app-swal-text', actions: 'app-swal-actions',
-                        confirmButton: 'btn app-swal-confirm' + (bahaya ? ' danger' : ''), cancelButton: 'btn app-swal-cancel', denyButton: 'btn app-swal-cancel',
-                    }, o.customClass || {});
-                    if (o.showCancelButton && o.reverseButtons === undefined) o.reverseButtons = true;
-                    if (o.showCancelButton && !o.cancelButtonText) o.cancelButtonText = 'Batal';
-                    if (!o.confirmButtonText) o.confirmButtonText = o.showCancelButton ? 'Ya, lanjutkan' : 'OK';
-                    return asliFire(o);
-                };
-                window.Swal = SwalApp;
-            }
+            // Swal gaya aplikasi: public/assets/js/swal-app.js
 
             // Animasi loading saat pindah halaman / reload:
             // konten memudar, progress bar berjalan, dan overlay spinner muncul
@@ -531,7 +504,7 @@
                     updateTooltipText();
                 }, 50);
                 // Setelah animasi lebar selesai, beri tahu komponen yang mengukur
-                // lebar (Handsontable, FullCalendar) agar menyesuaikan diri.
+                // lebar (Tabulator, FullCalendar) agar menyesuaikan diri.
                 setTimeout(() => window.dispatchEvent(new Event('resize')), 600);
             });
 
@@ -576,7 +549,7 @@
             };
 
             // ===== Tandai petugas yang cuti pada tanggal terpilih =====
-            const PETUGAS_SEL = '#perekam_1, #perekam_2, #transkrip, #editor';
+            const PETUGAS_SEL = '#perekam, #perekam_1, #perekam_2, #transkrip, #editor';
             const tandaiCuti = (tgl) => {
                 const $sel = $('#myModal').find(PETUGAS_SEL);
                 if (!$sel.length) return;
@@ -588,7 +561,7 @@
                 if (!tgl) return reset();
                 axios.get('/anggota/tidak-tersedia', { params: { tgl } }).then(({ data }) => {
                     reset();
-                    const cuti = new Set(data.nama || []);
+                    const cuti = new Set((data.id || []).map(String));
                     $sel.find('option').each(function() {
                         if (!cuti.has(this.value)) return;
                         this.dataset.label = this.textContent;
@@ -625,12 +598,15 @@
                     $list.html(data.data.map((p, i) => {
                         const seg = (n, k) => n ? `<span class="bk-${k}" style="width:${n / maks * 100}%" title="${k}: ${n}"></span>` : '';
                         const rinci = [['perekam', 'rekam'], ['transkrip', 'transkrip'], ['editor', 'edit']].filter(([k]) => p[k]).map(([k, t]) => `${p[k]} ${t}`).join(' · ');
+                        // Durasi rapat yang ditranskrip (menit) -> "2 j 15 m"
+                        const mnt = p.menit_transkrip || 0;
+                        const durasi = mnt ? `<span class="bk-durasi" title="Total durasi rapat yang ditranskrip"><i class="mdi mdi-timer-outline"></i>${[Math.floor(mnt / 60) ? Math.floor(mnt / 60) + ' j' : '', mnt % 60 ? mnt % 60 + ' m' : ''].filter(Boolean).join(' ')}</span>` : '';
                         return `<div class="bk-item" style="animation-delay:${Math.min(i, 10) * 30}ms">
                             <span class="bk-avatar">${escHtml(inisial(p.nama))}</span>
                             <div class="bk-info">
                                 <div class="bk-baris"><strong title="${escHtml(p.nama)}">${escHtml(p.nama)}</strong><span class="bk-total">${p.total}</span></div>
                                 <div class="bk-bar">${seg(p.perekam, 'perekam')}${seg(p.transkrip, 'transkrip')}${seg(p.editor, 'editor')}</div>
-                                <small>${rinci}</small>
+                                <small>${rinci}${durasi}</small>
                             </div>
                         </div>`;
                     }).join(''));
@@ -653,11 +629,30 @@
                 $('#bkFab').on('click', () => buka(!$w.hasClass('open')));
                 $('#bkTutup').on('click', () => buka(false));
                 $(document).on('keydown', e => { if (e.key === 'Escape' && $w.hasClass('open') && !$('.modal.show').length) buka(false); });
+                // Klik di luar panel Kinerja -> panel menutup (kecuali di modal / dialog yang sedang terbuka)
+                document.addEventListener('pointerdown', function(e) {
+                    if (!$w.hasClass('open')) return;
+                    if (e.target.closest('#bkWidget, .modal, .swal2-container')) return;
+                    buka(false);
+                });
                 $('#bkMsMenu').on('click', '.ms-select-item', function() {
                     const id = $(this).data('value');
                     if (String(id) !== String(msId)) muat(id);
                 });
             })();
+
+            // Jadwal cuti milik user yang login (dari menu akun)
+            $('#cutiSaya').on('click', function(e) {
+                e.preventDefault();
+                axios.get('/anggota/{{ $akun?->id }}/cuti').then(function(r) {
+                    $('#myModal .modal-title').html('Jadwal Cuti Saya');
+                    $('#myModal .modal-body').html(r.data);
+                    window.cutiBerubah = false;
+                    // status cuti di sidebar / daftar anggota diperbarui bila ada perubahan
+                    $('#myModal').one('hidden.bs.modal', () => window.cutiBerubah && location.reload());
+                    $('#myModal').modal('show');
+                });
+            });
 
             // Handle Logout
             $('#logout').on('click', function(e) {
@@ -671,9 +666,9 @@
                     reverseButtons: true
                 }).then((result) => {
                     if (result.isConfirmed) {
-                        axios.get('/logout')
-                            .then(() => window.location.href = '/l051n')
-                            .catch(error => console.error(error.response?.data || error));
+                        // Sesi kedaluwarsa (419/401) tetap diarahkan ke halaman login
+                        axios.post('/logout')
+                            .finally(() => window.location.href = '/l051n');
                     }
                 });
             });

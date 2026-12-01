@@ -55,50 +55,22 @@
                                      <td class="font-weight-bold">{{$item->nip}}</td>
                                      <td class="font-weight-bold">{{$item->jabatan}}</td>
                                      <td>{{$item->telepon}} </td>
-                                     @if (session('role') === 'admin')
-                                     <td class="font-weight-medium">
-                                         @php
-                                         $uniqueId = 'fs' . $item->id;
-                                         $isChecked = (strtolower($item->status) === 'aktif');
-                                         @endphp
-                                         <div class="flipswitch">
-                                             <input
-                                                 id="{{ $uniqueId }}"
-                                                 class="flipswitch-cb"
-                                                 name="flipswitch{{$item->id}}"
-                                                 type="checkbox"
-                                                 {{ $isChecked ? 'checked' : '' }}>
-                                             <label for="{{ $uniqueId }}" class="flipswitch-label">
-                                                 <div class="flipswitch-inner"></div>
-                                                 <div class="flipswitch-switch"></div>
-                                             </label>
-                                         </div>
-                                     </td>
-                                     @else
+                                     @php [$stTeks, $stKelas, $stKet] = $item->penandaStatus(); @endphp
                                      <td>
-                                         <button class="btn
-                                            @switch($item->status)
-                                                @case('aktif')
-                                                    btn-info
-                                                    @break
-                                                @case('cuti')
-                                                    btn-danger
-                                                    @break
-                                            @endswitch
-                                            view-btn statusA" disabled>
-                                             {{ $item->status }}
-                                         </button>
+                                         <span class="st-tanda {{ $stKelas }}" @if ($stKet) title="{{ $stKet }}" @endif>
+                                             <i class="mdi mdi-circle-medium"></i>{{ $stTeks }}
+                                             @if ($stKelas === 'cuti')<small>{{ $stKet }}</small>@endif
+                                         </span>
                                      </td>
-                                     @endif
                                      <td style="display: flex; justify-content: center;">
-                                         @if (session('role') === 'admin')
+                                         @if (auth()->user()?->role === 'admin')
                                          <button type="button" class="btn btn-action btn-outline-info" onclick="editAnggota({{$item->id}})" title="Ubah" aria-label="Ubah"><i class="mdi mdi-pencil"></i></button>
                                          @endif
-                                         @if (session('role') === 'admin')
+                                         @if ($item->bolehAturCutiOleh(auth()->user()))
                                          <button type="button" class="btn btn-action btn-outline-warning" onclick="cutiAnggota({{$item->id}})" title="Jadwal cuti" aria-label="Jadwal cuti"><i class="mdi mdi-calendar-remove-outline"></i></button>
                                          @endif
                                          <button type="button" class="btn btn-action btn-outline-secondary" onclick="viewAnggota({{$item->id}})" title="Lihat detail" aria-label="Lihat detail"><i class="mdi mdi-book-open-variant"></i></button>
-                                         @if (session('role') === 'admin')
+                                         @if (auth()->user()?->role === 'admin')
                                          <button type="button" class="btn btn-action btn-outline-danger" onclick="deleteAnggota({{$item->id}})" title="Hapus" aria-label="Hapus"><i class="mdi mdi-delete-forever"></i></button>
                                          @endif
                                      </td>
@@ -158,6 +130,9 @@
              .then(function(response) {
                  $('.modal-title').html("Jadwal Cuti");
                  $('.modal-body').html(response.data);
+                 window.cutiBerubah = false;
+                 // Penanda status di tabel diperbarui setelah modal ditutup bila ada perubahan
+                 $('#myModal').one('hidden.bs.modal', () => window.cutiBerubah && location.reload());
                  $('#myModal').modal('show');
              })
              .catch(function(error) {
@@ -168,7 +143,7 @@
      function editAnggota(id) {
          axios.get('/editAnggota/' + id)
              .then(function(response) {
-                 $('.modal-title').html("Data Anggota");
+                 $('.modal-title').html("Ubah Data Anggota");
                  $(".modal-dialog");
                  $('.modal-body').html(response.data);
                  $('#myModal').modal('show');
@@ -218,57 +193,5 @@
              }
          });
      }
-
-     $('.flipswitch-cb').on('change', function() {
-         const $switchElement = $(this);
-
-         const newIsChecked = $switchElement.is(':checked');
-         const id = $switchElement.attr('id');
-         const memberId = id.replace('fs', '');
-         const newStatus = newIsChecked ? 'aktif' : 'cuti';
-
-         const oldIsChecked = !newIsChecked;
-
-         Swal.fire({
-             title: 'Apakah anda yakin akan merubah status Karyawan?',
-             icon: 'warning',
-             showCancelButton: true,
-             confirmButtonColor: '#3085d6',
-             cancelButtonColor: '#d33',
-             cancelButtonText: 'Batal',
-             confirmButtonText: 'Ubah'
-         }).then((result) => {
-             if (result.isConfirmed) {
-                 axios.post('/ubahStatustoreAnggota/' + memberId, {
-                         status: newStatus,
-                         _token: '{{ csrf_token() }}'
-                     })
-                     .then(() => {
-                         Swal.fire({
-                             title: 'Success',
-                             position: 'top-end',
-                             icon: 'success',
-                             text: 'Status Telah diubah!',
-                             showConfirmButton: false,
-                             timer: 1500
-                         });
-                     })
-                     .catch((err) => {
-                         Swal.fire({
-                             title: 'Error',
-                             position: 'top-end',
-                             icon: 'error',
-                             text: 'Terjadi kesalahan saat memperbarui status.',
-                             showConfirmButton: false,
-                             timer: 1500
-                         });
-
-                         $switchElement.prop('checked', oldIsChecked);
-                     });
-             } else {
-                 $switchElement.prop('checked', oldIsChecked);
-             }
-         });
-     });
  </script>
  @endpush

@@ -13,4 +13,15 @@ class RuangRapat extends Model
     protected $table = 'ruang_rapats';
 
     protected $fillable = ['nama', 'gedung', 'lantai'];
+
+    protected static function booted(): void
+    {
+        // ID dikosongkan, nama tampilan tetap (juga untuk SQLite yang tidak memakai FK di kolom tambahan)
+        static::forceDeleted(fn (self $m) => Risalah::withTrashed()->where('ruang_rapat_id', $m->id)->update(['ruang_rapat_id' => null]));
+        static::updated(function (self $m) {
+            if ($m->wasChanged('nama')) {
+                Risalah::sinkronNama('ruang_rapat_id', 'tempat', $m->id, $m->nama);
+            }
+        });
+    }
 }

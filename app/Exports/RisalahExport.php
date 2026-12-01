@@ -3,254 +3,273 @@
 namespace App\Exports;
 
 use App\Models\Risalah;
-use Maatwebsite\Excel\Concerns\FromQuery;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\Exportable;
-use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Style\Border;
 use Carbon\Carbon;
+use Maatwebsite\Excel\Concerns\Exportable;
+use Maatwebsite\Excel\Concerns\FromQuery;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class RisalahExport implements FromQuery, WithHeadings, WithMapping, WithStyles, WithColumnWidths
+/**
+ * Export jadwal risalah ke Excel, satu tema dengan tabel di halaman Jadwal:
+ * header hijau lembut, baris putih bergaris tipis, aksen hijau aplikasi,
+ * status berwarna seperti pil di aplikasi. Tanggal & jam disimpan sebagai
+ * nilai tanggal/waktu Excel asli (bisa diurutkan & difilter).
+ */
+class RisalahExport implements FromQuery, WithMapping, WithHeadings, WithCustomStartCell, WithColumnFormatting, WithEvents, WithTitle
 {
     use Exportable;
 
-    protected $startDate;
-    protected $endDate;
-    protected int $rowNumber = 0;
+    /** Warna tema aplikasi (sama dengan tabel Jadwal) */
+    private const HIJAU = '548F12';
+    private const HEADER_BG = 'F3F7EE';
+    private const HEADER_TEKS = '5A6651';
+    private const GARIS = 'E3E9DC';
+    private const TEKS = '2B3524';
+    private const REDUP = '6F7A66';
+    private const ZEBRA = 'FAFCF7';
 
-    public function __construct($startDate, $endDate)
+    /** Warna status: [teks, latar] — sama dengan pil status di halaman Jadwal */
+    private const STATUS = [
+        'Belum Terlaksana'  => ['5F6B72', 'F1F3F5'],
+        'Perekaman'         => ['4B49AC', 'EEEEFB'],
+        'Transkripsi'       => ['9A6B00', 'FFF6DC'],
+        'Risalah Sementara' => ['0B7A91', 'E5F6FA'],
+        'Risalah Validasi'  => ['3F6E0C', 'EEF6E4'],
+    ];
+
+    /** [judul, lebar] — urutan = kolom A..K */
+    private const KOLOM = [
+        ['No', 6],
+        ['Unit Kerja', 22],
+        ['Tanggal', 29],
+        ['Jam', 9],
+        ['Ruangan', 18],
+        ['Perekam', 26],
+        ['Transkrip', 20],
+        ['Editor', 20],
+        ['Rapat', 26],
+        ['Agenda', 55],
+        ['Status', 19],
+    ];
+
+    private const BARIS_HEADER = 4;
+
+    private int $nomor = 0;
+
+    public function __construct(protected $startDate, protected $endDate)
     {
-        $this->startDate = $startDate;
-        $this->endDate   = $endDate;
     }
 
-    /**
-     * Query utama
-     */
+    public function title(): string
+    {
+        return 'Jadwal Risalah';
+    }
+
     public function query()
     {
         return Risalah::query()
             ->whereBetween('tgl', [$this->startDate, $this->endDate])
-            ->orderBy('tgl', 'asc');
+            ->orderBy('tgl')->orderBy('jam');
     }
 
-    /**
-     * Heading tabel (bukan header besar laporan)
-     */
+    public function startCell(): string
+    {
+        return 'A' . self::BARIS_HEADER;
+    }
+
     public function headings(): array
     {
-        return [
-            'No',
-            'Unit Kerja',
-            'Tanggal',
-            'Jam',
-            'Ruangan',
-            'Perekam 1',
-            'Perekam 2',
-            'Transkrip',
-            'Editor',
-            'Rapat',
-            'Agenda',
-            'Status',
-        ];
+        return array_column(self::KOLOM, 0);
     }
 
-    /**
-     * Konversi HTML ke teks rapi untuk kolom Agenda
-     */
-    private function cleanAgenda($html): string
-    {
-        if (empty($html)) return '';
-
-        // Ganti elemen HTML umum menjadi teks yang bisa dipahami Excel
-        $replacements = [
-            '<br>' => "\n",
-            '<br/>' => "\n",
-            '<br />' => "\n",
-            '</p>' => "\n",
-            '</li>' => "\n",
-            '<ul>' => "",
-            '</ul>' => "",
-            '<ol>' => "",
-            '</ol>' => "",
-            '<li>' => "• ",
-            '<p>' => "",
-        ];
-
-        $text = str_ireplace(array_keys($replacements), array_values($replacements), $html);
-
-        // Hapus tag HTML lain yang tersisa
-        $text = strip_tags($text);
-
-        // Bersihkan spasi ganda dan newline berlebih
-        $text = preg_replace("/\n\s*\n/", "\n", trim($text));
-
-        return $text;
-    }
-
-    /**
-     * Mapping data ke baris Excel
-     */
     public function map($row): array
     {
-        $tgl = $row->tgl ? Carbon::parse($row->tgl)
-            ->locale('id')
-            ->translatedFormat('l, d-m-Y') : '';
-
         return [
-            ++$this->rowNumber,
+            ++$this->nomor,
             $row->unit_kerja,
-            $tgl,
-            $row->jam,
+            $row->tgl ? ExcelDate::PHPToExcel(Carbon::parse($row->tgl)->startOfDay()) : null,
+            self::jamExcel($row->jam),
             $row->tempat,
-            $row->perekam_1,
-            $row->perekam_2,
+            collect([$row->perekam_1, $row->perekam_2])->map(fn ($n) => trim((string) $n))->filter(fn ($n) => $n !== '' && $n !== '-')->implode(', '),
             $row->transkrip,
             $row->editor,
             $row->rapat,
-            $this->cleanAgenda($row->agenda),
+            self::agendaTeks($row->agenda),
             $row->status,
         ];
     }
 
-    /**
-     * Styling Excel
-     */
-    public function styles(Worksheet $sheet)
+    public function columnFormats(): array
     {
-        // === 1. Header laporan di atas tabel ===
-        $title = 'LAPORAN RISALAH RAPAT';
-        $period = 'Periode: ' . Carbon::parse($this->startDate)->translatedFormat('d F Y')
-            . ' s.d. ' . Carbon::parse($this->endDate)->translatedFormat('d F Y');
+        return [
+            'C' => '[$-421]dddd, d mmmm yyyy', // Kamis, 6 Agustus 2026
+            'D' => 'hh:mm',
+        ];
+    }
 
-        // Sisipkan dua baris di atas header tabel
-        $sheet->insertNewRowBefore(1, 2);
-
-        // Merge cell untuk judul dan periode
-        $sheet->mergeCells('A1:L1');
-        $sheet->mergeCells('A2:L2');
-
-        $sheet->setCellValue('A1', $title);
-        $sheet->setCellValue('A2', $period);
-
-        // Atur tinggi baris header laporan
-        $sheet->getRowDimension(3)->setRowHeight(30);
-
-        // Style judul besar
-        $sheet->getStyle('A1')->applyFromArray([
-            'font' => ['bold' => true, 'size' => 16],
-            'alignment' => ['horizontal' => 'center', 'vertical' => 'center'],
-        ]);
-
-        // Style periode
-        $sheet->getStyle('A2')->applyFromArray([
-            'font' => ['italic' => true, 'size' => 12],
-            'alignment' => ['horizontal' => 'center', 'vertical' => 'center'],
-        ]);
-
-        // === 2. Header tabel (baris ke-3 setelah insert) ===
-        $headerRow = 3;
-        $sheet->getStyle("A{$headerRow}:L{$headerRow}")->applyFromArray([
-            'font' => [
-                'name' => 'Arial',
-                'size' => 11,
-                'bold' => true,
-                'color' => ['rgb' => 'FFFFFF'],
-            ],
-            'fill' => [
-                'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => '305496'],
-            ],
-            'alignment' => [
-                'horizontal' => 'center',
-                'vertical' => 'center',
-                'wrapText' => true,
-            ],
-        ]);
-
-        // Terapkan "border transparan" pada baris 4 dan seterusnya di kolom A–L
-        $sheet->getStyle('A4:L' . $sheet->getHighestRow())->applyFromArray([
-            'borders' => [
-                'allBorders' => [
-                    'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_NONE,
-                ],
-            ],
-        ]);
-
-        // === 3. Warna selang-seling dan border ===
-        $highestRow = $sheet->getHighestRow();
-
-        for ($i = $headerRow + 1; $i <= $highestRow; $i++) {
-            if ($i % 2 == 0) {
-                $sheet->getStyle("A{$i}:L{$i}")
-                    ->getFill()
-                    ->setFillType(Fill::FILL_SOLID)
-                    ->getStartColor()
-                    ->setRGB('E9EDF7');
-            } else {
-                $sheet->getStyle("A{$i}:L{$i}")
-                    ->getFill()
-                    ->setFillType(Fill::FILL_SOLID)
-                    ->getStartColor()
-                    ->setRGB('bdd6ee');
-            }
+    /** "14:15[:00]" -> pecahan hari (format waktu Excel) */
+    private static function jamExcel($jam): ?float
+    {
+        if (! preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?/', (string) $jam, $m)) {
+            return null;
         }
 
-        // === 4. Kolom K (Agenda) ===
-        $sheet->getColumnDimension('K')->setWidth(70); // ~500px
-        $sheet->getStyle('K')->getAlignment()->setWrapText(true);
-        $sheet->getStyle('K')->getAlignment()->setVertical('top');
+        return ((int) $m[1] * 3600 + (int) $m[2] * 60 + (int) ($m[3] ?? 0)) / 86400;
+    }
 
-        // Autofilter
-        $sheet->setAutoFilter("A{$headerRow}:L{$headerRow}");
+    /** HTML agenda (editor) -> teks rapi untuk sel Excel */
+    public static function agendaTeks($html): string
+    {
+        if (blank($html)) {
+            return '';
+        }
+        $teks = preg_replace(['~<br\s*/?>~i', '~</(p|div|li)>~i', '~<li[^>]*>~i'], ["\n", "\n", '• '], (string) $html);
+        $teks = html_entity_decode(strip_tags($teks), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $teks = preg_replace("/[ \t]+/u", ' ', $teks);
 
-        // Posisi teks tengah (horizontal & vertikal) untuk semua kolom kecuali Agenda (K)
-        foreach (range('A', 'L') as $col) {
-            if ($col !== 'K') {
-                $sheet->getStyle($col)->getAlignment()->setHorizontal('center');
-                $sheet->getStyle($col)->getAlignment()->setVertical('center');
-            }
+        return trim(preg_replace("/\s*\n\s*/u", "\n", $teks));
+    }
+
+    public function registerEvents(): array
+    {
+        return [AfterSheet::class => fn (AfterSheet $e) => $this->tata($e->sheet->getDelegate())];
+    }
+
+    private function tata(Worksheet $s): void
+    {
+        $h = self::BARIS_HEADER;
+        $akhirKol = 'K';
+        $akhirBaris = max($h, $s->getHighestRow());
+        $jumlah = $akhirBaris - $h;
+        $data = "A" . ($h + 1) . ":{$akhirKol}{$akhirBaris}";
+
+        $s->setShowGridlines(false);
+        $s->getParent()->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10.5)->getColor()->setRGB(self::TEKS);
+
+        foreach (self::KOLOM as $i => [, $lebar]) {
+            $s->getColumnDimensionByColumn($i + 1)->setWidth($lebar);
         }
 
-        $sheet->getParent()->getProperties()
+        // ---- Judul & periode (rata kiri, seperti judul halaman aplikasi)
+        $id = fn ($t) => Carbon::parse($t)->locale('id')->translatedFormat('j F Y');
+        $s->setCellValue('A1', 'LAPORAN RISALAH RAPAT');
+        $s->setCellValue('A2', "Periode {$id($this->startDate)} – {$id($this->endDate)}  ·  {$jumlah} jadwal");
+        $s->mergeCells("A1:{$akhirKol}1");
+        $s->mergeCells("A2:{$akhirKol}2");
+        $s->getStyle('A1')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 16, 'color' => ['rgb' => self::TEKS]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_BOTTOM, 'indent' => 1],
+        ]);
+        $s->getStyle('A2')->applyFromArray([
+            'font' => ['size' => 10.5, 'color' => ['rgb' => self::REDUP]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_TOP, 'indent' => 1],
+        ]);
+        // garis aksen hijau di bawah judul
+        $s->getStyle("A2:{$akhirKol}2")->getBorders()->getBottom()
+            ->setBorderStyle(Border::BORDER_MEDIUM)->getColor()->setRGB(self::HIJAU);
+        $s->getRowDimension(1)->setRowHeight(28);
+        $s->getRowDimension(2)->setRowHeight(22);
+        $s->getRowDimension(3)->setRowHeight(10);
+
+        // ---- Header tabel: latar hijau lembut, teks redup tebal
+        $s->getStyle("A{$h}:{$akhirKol}{$h}")->applyFromArray([
+            'font' => ['bold' => true, 'size' => 10.5, 'color' => ['rgb' => self::HEADER_TEKS]],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::HEADER_BG]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'horizontal' => Alignment::HORIZONTAL_LEFT, 'indent' => 1],
+            'borders' => ['bottom' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CFE0BD']]],
+        ]);
+        foreach (['A', 'D', 'K'] as $k) {
+            $s->getStyle("{$k}{$h}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setIndent(0);
+        }
+        $s->getRowDimension($h)->setRowHeight(30);
+
+        if ($jumlah === 0) {
+            $s->setCellValue('A' . ($h + 1), 'Tidak ada jadwal pada periode ini.');
+            $s->mergeCells('A' . ($h + 1) . ":{$akhirKol}" . ($h + 1));
+            $s->getStyle('A' . ($h + 1))->applyFromArray([
+                'font' => ['italic' => true, 'color' => ['rgb' => self::REDUP]],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+            $s->getRowDimension($h + 1)->setRowHeight(36);
+        } else {
+            // ---- Baris data: putih, garis tipis antarbaris, zebra sangat halus
+            $s->getStyle($data)->applyFromArray([
+                'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'horizontal' => Alignment::HORIZONTAL_LEFT, 'indent' => 1, 'wrapText' => true],
+                'borders' => ['horizontal' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::GARIS]],
+                    'bottom' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::GARIS]]],
+            ]);
+            for ($r = $h + 1; $r <= $akhirBaris; $r++) {
+                if (($r - $h) % 2 === 0) {
+                    $s->getStyle("A{$r}:{$akhirKol}{$r}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::ZEBRA);
+                }
+                // Tinggi baris mengikuti jumlah baris agenda (min. 30pt)
+                $baris = max(1, substr_count((string) $s->getCell("J{$r}")->getValue(), "\n") + 1);
+                $s->getRowDimension($r)->setRowHeight(max(30, 15 * $baris + 10));
+
+                // Status bergaya pil: teks tebal berwarna di atas latar lembut
+                $st = (string) $s->getCell("K{$r}")->getValue();
+                [$warna, $latar] = self::STATUS[$st] ?? self::STATUS['Belum Terlaksana'];
+                if ($st !== '') {
+                    $s->getStyle("K{$r}")->applyFromArray([
+                        'font' => ['bold' => true, 'color' => ['rgb' => $warna]],
+                        'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $latar]],
+                    ]);
+                }
+            }
+
+            $kolNo = 'A' . ($h + 1) . ":A{$akhirBaris}";
+            $s->getStyle($kolNo)->applyFromArray(['font' => ['bold' => true, 'color' => ['rgb' => self::REDUP]]]);
+            foreach (['A', 'D', 'K'] as $k) {
+                $s->getStyle("{$k}" . ($h + 1) . ":{$k}{$akhirBaris}")->getAlignment()
+                    ->setHorizontal(Alignment::HORIZONTAL_CENTER)->setIndent(0);
+            }
+            $s->getStyle('B' . ($h + 1) . ":B{$akhirBaris}")->getFont()->setBold(true);   // Unit kerja tebal
+            $s->getStyle('I' . ($h + 1) . ":I{$akhirBaris}")->getFont()->setBold(true);   // Rapat tebal
+            $s->getStyle('J' . ($h + 1) . ":J{$akhirBaris}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+            $s->getStyle('J' . ($h + 1) . ":J{$akhirBaris}")->getFont()->getColor()->setRGB('4A5543');
+
+            $s->setAutoFilter("A{$h}:{$akhirKol}{$akhirBaris}");
+        }
+
+        // Garis penutup hijau tipis di bawah tabel
+        $s->getStyle("A{$akhirBaris}:{$akhirKol}{$akhirBaris}")->getBorders()->getBottom()
+            ->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('CFE0BD');
+
+        // Catatan kaki
+        $kaki = $akhirBaris + 2;
+        $s->setCellValue("A{$kaki}", 'Dicetak dari SIPMT · ' . now()->locale('id')->translatedFormat('j F Y, H:i') . ' WIB');
+        $s->mergeCells("A{$kaki}:{$akhirKol}{$kaki}");
+        $s->getStyle("A{$kaki}")->applyFromArray([
+            'font' => ['italic' => true, 'size' => 9, 'color' => ['rgb' => '9AA394']],
+            'alignment' => ['indent' => 1],
+        ]);
+
+        // ---- Navigasi & cetak
+        $s->freezePane('B' . ($h + 1));
+        $s->setSelectedCell('A' . ($h + 1));
+        $s->getPageSetup()
+            ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
+            ->setPaperSize(PageSetup::PAPERSIZE_A4)
+            ->setFitToWidth(1)->setFitToHeight(0)
+            ->setRowsToRepeatAtTopByStartAndEnd($h, $h);
+        $s->getPageMargins()->setTop(0.5)->setBottom(0.5)->setLeft(0.4)->setRight(0.4);
+        $s->getHeaderFooter()->setOddFooter('&L&8Laporan Risalah Rapat&R&8Hal. &P / &N');
+
+        $s->getParent()->getProperties()
             ->setCreator('Setjen DPD RI')
             ->setTitle('Laporan Risalah Rapat')
             ->setCategory('Laporan Resmi')
             ->setCompany('Setjen DPD RI');
-
-
-        // Autosize kolom lain
-        foreach (range('A', 'L') as $col) {
-            if ($col !== 'K') {
-                $sheet->getColumnDimension($col)->setAutoSize(true);
-            }
-        }
-
-        return [];
-    }
-
-    /**
-     * Lebar kolom
-     */
-    public function columnWidths(): array
-    {
-        return [
-            'A' => 5,   // No
-            'B' => 20,  // Unit Kerja
-            'C' => 20,  // Tanggal
-            'D' => 10,  // Jam
-            'E' => 20,  // Ruangan
-            'F' => 15,  // Perekam 1
-            'G' => 15,  // Perekam 2
-            'H' => 20,  // Transkrip
-            'I' => 15,  // Editor
-            'J' => 20,  // Rapat
-            'K' => 70,  // Agenda (wrap text)
-            'L' => 15,  // Status
-        ];
     }
 }

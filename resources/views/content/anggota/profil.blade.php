@@ -59,14 +59,14 @@
                     <div class="form-group" style="display: flex;">
                         <div class="col-md-6 grid-margin separasi">
                             <label for="status">Status</label>
-                            <select class="form-select" id="status">
+                            <select class="form-select" id="status" disabled title="Hanya bisa diubah admin lewat menu Anggota">
                                 <option value="aktif" {{ $user->status == "aktif" ? "selected" : "" }}>Aktif</option>
-                                <option value="inactive" {{ $user->status == "inactive" ? "selected" : "" }}>Tidak Aktif</option>
+                                <option value="nonaktif" {{ $user->status == "nonaktif" ? "selected" : "" }}>Nonaktif</option>
                             </select>
                         </div>
                         <div class="col-md-6 grid-margin separasi">
                             <label for="role">Role</label>
-                            <select class="form-select" id="role">
+                            <select class="form-select" id="role" disabled title="Hanya bisa diubah admin lewat menu Anggota">
                                 <option value="admin" {{ $user->role == "admin" ? "selected" : "" }}>Admin</option>
                                 <option value="anggota" {{ $user->role == "anggota" ? "selected" : "" }}>Anggota</option>
                             </select>
@@ -135,8 +135,6 @@
         formData.append('nip', $('#nip').val());
         formData.append('telepon', $('#telepon').val());
         formData.append('email', $('#email').val());
-        formData.append('status', $('#status').val());
-        formData.append('role', $('#role').val());
         formData.append('jk', $('input[name="flexRadioDefault"]:checked').val());
         formData.append('jabatan', $('#jabatan').val());
         formData.append('pangkat', $('#pangkat').val());

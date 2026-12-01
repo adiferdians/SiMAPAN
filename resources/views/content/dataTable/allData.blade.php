@@ -62,7 +62,14 @@
         <div class="col-md-12 grid-margin stretch-card">
             <div class="card">
                 <div class="card-body">
-                    <div id="excel-table" style="width: 100%; height: 70vh; overflow: hidden;"></div>
+                    <div class="jadwal-toolbar">
+                        <div class="jadwal-cari">
+                            <i class="mdi mdi-magnify"></i>
+                            <input type="search" id="cariJadwal" class="form-control" placeholder="Cari rapat, petugas, tempat, unit kerja…" aria-label="Cari jadwal">
+                        </div>
+                        <span class="jadwal-jumlah" id="jumlahJadwal">0 jadwal</span>
+                    </div>
+                    <div id="excel-table"></div>
                 </div>
             </div>
         </div>
@@ -72,7 +79,8 @@
 
 @push('scripts')
 <script>
-    let hotInstance = null;
+    let tabel = null;
+    const isiTabel = (data) => tabel && tabel.replaceData(Array.isArray(data) ? data : (data?.data || []));
 
     function viewMasaSidang() {
         axios.get('/viewMasaSidang')
@@ -96,12 +104,11 @@
     function loadJadwalByTahun(tahun) {
         axios.get(`/dataJadwal?tahun=${tahun}`)
             .then(res => {
-                const data = Array.isArray(res.data) ? res.data : (res.data.data || []);
-                hotInstance.loadData(data);
+                isiTabel(res.data);
             })
             .catch(err => {
                 console.error('Gagal memuat data jadwal tahun ' + tahun, err);
-                hotInstance.loadData([]);
+                isiTabel([]);
             });
     }
 
@@ -131,23 +138,16 @@
     document.addEventListener("DOMContentLoaded", function() {
         const container = document.getElementById('excel-table');
 
-        // Header berikon (gaya modern)
-        const headerCols = [
-            ['mdi-domain', 'Unit Kerja'],
-            ['mdi-calendar-blank-outline', 'Tanggal'],
-            ['mdi-clock-outline', 'Jam'],
-            ['mdi-microphone-outline', 'Perekam'],
-            ['mdi-map-marker-outline', 'Tempat'],
-            ['mdi-file-document-edit-outline', 'Transkrip'],
-            ['mdi-account-edit-outline', 'Editor'],
-            ['mdi-text-box-outline', 'Agenda'],
-            ['mdi-progress-check', 'Status'],
-        ];
-
         const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
-
+        const teksPolos = (html) => {
+            const d = document.createElement('div');
+            d.innerHTML = String(html ?? '');
+            return (d.textContent || '').replace(/\s+/g, ' ').trim();
+        };
+        const judul = (ikon, teks) => `<span class="tb-judul"><i class="mdi ${ikon}"></i>${teks}</span>`;
+        const fmtTgl = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: '2-digit', month: 'short' });
         const statusClass = {
             'Belum Terlaksana': 'ht-status-belum',
             'Perekaman': 'ht-status-perekaman',
@@ -155,118 +155,65 @@
             'Risalah Sementara': 'ht-status-sementara',
             'Risalah Validasi': 'ht-status-validasi',
         };
+        const perekam = (r) => r.perekam_2 ? `${r.perekam_1 || '-'}, ${r.perekam_2}` : (r.perekam_1 || '');
+        const sel = (cell, teks) => {
+            cell.getElement().title = teks || '';
+            return escapeHtml(teks);
+        };
 
-        // Inisialisasi Handsontable
-        hotInstance = new Handsontable(container, {
+        // Tabel jadwal baca-saja (Tabulator, lisensi MIT)
+        tabel = new Tabulator(container, {
             data: [],
-            rowHeaders: true,
-            rowHeaderWidth: 52,
-            colHeaders: (i) => headerCols[i] ? `<i class="mdi ${headerCols[i][0]}"></i>${headerCols[i][1]}` : '',
-            columnHeaderHeight: 46,
-            stretchH: 'all',
-            readOnly: true,
-            wordWrap: false,
-            autoRowSize: false,
-            rowHeights: 58,
-            className: 'htMiddle',
-            columns: [{
-                    data: 'unit_kerja',
-                    width: 170,
-                    renderer: function(instance, td, row, col, prop, value, cellProperties) {
-                        Handsontable.renderers.TextRenderer.apply(this, arguments);
-                        if (value) {
-                            td.innerHTML = `<span class="ht-unit"><span class="ht-unit-name">${escapeHtml(value)}</span></span>`;
-                            td.title = value;
-                        }
-                        return td;
-                    }
-                },
-                {
-                    data: 'tgl',
-                    width: 140,
-                    className: 'htLeft htMiddle',
-                    renderer: function(instance, td, row, col, prop, value, cellProperties) {
-                        Handsontable.renderers.TextRenderer.apply(this, arguments);
-                        if (value) {
-                            try {
-                                const dateObj = new Date(value);
-                                if (!isNaN(dateObj)) {
-                                    const opsiFormat = {
-                                        weekday: 'long',
-                                        day: '2-digit',
-                                        month: 'short'
-                                    };
-                                    td.innerText = new Intl.DateTimeFormat('id-ID', opsiFormat).format(dateObj);
-                                }
-                            } catch (e) {
-                                console.error("Gagal format tanggal: ", e);
-                            }
-                        }
-                        return td;
-                    }
-                },
-                {
-                    data: 'jam',
-                    className: 'htCenter htMiddle',
-                    width: 80
-                },
-                {
-                    data: 'perekam_1',
-                    renderer: function(instance, td, row, col, prop, value, cellProperties) {
-                        const p2 = instance.getSourceDataAtRow(row)?.perekam_2;
-                        const teks = p2 ? `${value || '-'} & ${p2}` : value;
-                        Handsontable.renderers.TextRenderer.apply(this, [instance, td, row, col, prop, teks, cellProperties]);
-                        td.title = teks || '';
-                        return td;
-                    }
-                },
-                {
-                    data: 'tempat'
-                },
-                {
-                    data: 'transkrip'
-                },
-                {
-                    data: 'editor'
-                },
-                {
-                    data: 'agenda',
-                    width: 220,
-                    renderer: function(instance, td, row, col, prop, value, cellProperties) {
-                        let cleanHTML = value ? String(value).replace(/<[^>]*>?/gm, '') : '';
-                        Handsontable.renderers.TextRenderer.apply(this, [instance, td, row, col, prop, cleanHTML, cellProperties]);
-                        td.classList.add('kolom-agenda');
-                        td.title = cleanHTML;
-                        return td;
-                    }
-                },
-                {
-                    data: 'status',
-                    className: 'htCenter htMiddle',
-                    width: 140,
-                    renderer: function(instance, td, row, col, prop, value, cellProperties) {
-                        Handsontable.renderers.TextRenderer.apply(this, arguments);
-                        if (value) {
-                            td.innerHTML = `<span class="ht-status ${statusClass[value] || 'ht-status-belum'}">${escapeHtml(value)}</span>`;
-                        }
-                        return td;
-                    }
-                }
+            height: '70vh',
+            layout: 'fitColumns',
+            reactiveData: false,
+            placeholder: '<div class="table-empty"><i class="mdi mdi-calendar-remove-outline"></i><p>Belum ada jadwal pada periode ini.</p></div>',
+            rowHeight: 58,
+            columnDefaults: { headerSortTristate: true, resizable: false, vertAlign: 'middle' },
+            initialSort: [{ column: 'tgl', dir: 'asc' }],
+            columns: [
+                { title: '#', formatter: 'rownum', width: 52, hozAlign: 'center', headerHozAlign: 'center', headerSort: false, frozen: true, cssClass: 'tb-no' },
+                { title: judul('mdi-domain', 'Unit Kerja'), field: 'unit_kerja', minWidth: 150, formatter: c => `<span class="ht-unit-name">${sel(c, c.getValue())}</span>`, cssClass: 'tb-unit' },
+                { title: judul('mdi-calendar-blank-outline', 'Tanggal'), field: 'tgl', width: 140, sorter: (a, b, ra, rb) => ((a || '') + (ra.getData().jam || '')).localeCompare((b || '') + (rb.getData().jam || '')),
+                    formatter: c => { const v = c.getValue(); const d = v ? new Date(v + 'T00:00:00') : null; return d && !isNaN(d) ? fmtTgl.format(d) : escapeHtml(v); } },
+                { title: judul('mdi-clock-outline', 'Jam'), field: 'jam', width: 96, hozAlign: 'center', headerHozAlign: 'center' },
+                { title: judul('mdi-microphone-outline', 'Perekam'), field: 'perekam_1', minWidth: 140, sorter: (a, b, ra, rb) => perekam(ra.getData()).localeCompare(perekam(rb.getData())), formatter: c => sel(c, perekam(c.getRow().getData())) },
+                { title: judul('mdi-map-marker-outline', 'Tempat'), field: 'tempat', minWidth: 120, formatter: c => sel(c, c.getValue()) },
+                { title: judul('mdi-file-document-edit-outline', 'Transkrip'), field: 'transkrip', minWidth: 120, formatter: c => sel(c, c.getValue()) },
+                { title: judul('mdi-account-edit-outline', 'Editor'), field: 'editor', minWidth: 110, formatter: c => sel(c, c.getValue()) },
+                { title: judul('mdi-text-box-outline', 'Agenda'), field: 'agenda', minWidth: 180, headerSort: false, formatter: c => sel(c, teksPolos(c.getValue())), cssClass: 'kolom-agenda' },
+                { title: judul('mdi-progress-check', 'Status'), field: 'status', width: 150, hozAlign: 'center', headerHozAlign: 'center',
+                    formatter: c => c.getValue() ? `<span class="ht-status ${statusClass[c.getValue()] || 'ht-status-belum'}">${escapeHtml(c.getValue())}</span>` : '' },
             ],
-            width: '100%',
-            height: '100%',
-            licenseKey: 'non-commercial-and-evaluation'
+        });
+
+        const tampilJumlah = (n) => {
+            const total = tabel.getDataCount();
+            $('#jumlahJadwal').text(n === total ? `${total} jadwal` : `${n} dari ${total} jadwal`);
+        };
+        tabel.on('dataFiltered', (filter, baris) => tampilJumlah(baris.length));
+        tabel.on('dataProcessed', () => tampilJumlah(tabel.getDataCount('active')));
+
+        // Pencarian cepat di semua kolom teks
+        let tundaCari;
+        $('#cariJadwal').on('input', function() {
+            clearTimeout(tundaCari);
+            const q = this.value.trim().toLowerCase();
+            tundaCari = setTimeout(() => {
+                if (!q) return tabel.clearFilter();
+                tabel.setFilter(r => [r.unit_kerja, r.perekam_1, r.perekam_2, r.tempat, r.transkrip, r.editor, r.rapat, r.status, teksPolos(r.agenda)]
+                    .some(v => String(v ?? '').toLowerCase().includes(q)));
+            }, 150);
         });
 
         function loadJadwalByMasaSidang(sidangId) {
             axios.get(`/dataJadwal?masa_sidang_id=${sidangId}`)
                 .then(res => {
-                    const data = Array.isArray(res.data) ? res.data : (res.data.data || []);
-                    hotInstance.loadData(data);
+                    isiTabel(res.data);
                 })
                 .catch(err => {
                     console.error('Gagal memuat data jadwal:', err);
-                    hotInstance.loadData([]);
+                    isiTabel([]);
                 });
         }
 

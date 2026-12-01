@@ -13,16 +13,45 @@ class IndexController extends Controller
 {
     public function index()
     {
+        $hari = Carbon::today();
+        $batas30 = $hari->copy()->subDays(30)->toDateString();
+
+        // Pegawai aktif yang sedang cuti hari ini (nama + sampai kapan)
+        $cutiList = CutiAnggota::padaTanggal($hari)
+            ->whereHas('anggota', fn ($q) => $q->where('status', Anggota::STATUS_AKTIF))
+            ->with('anggota:id,nama')
+            ->orderBy('selesai')
+            ->get()
+            ->unique('anggota_id')
+            ->values();
+
+        // Rapat hari ini & rapat berikutnya
+        $rapatHariIni = Risalah::whereDate('tgl', $hari)->orderBy('jam')->get(['id', 'jam', 'unit_kerja', 'rapat']);
+        $sekarang = now()->format('H:i');
+        $rapatBerikut = $rapatHariIni->first(fn ($r) => $r->jam >= $sekarang);
+
+        // Rincian risalah dalam proses per tahap (urut alur kerja)
+        $perTahap = Risalah::whereIn('status', Risalah::STATUS_PROSES)
+            ->selectRaw('status, COUNT(*) as jumlah')->groupBy('status')->pluck('jumlah', 'status');
+        $rincianProses = collect(['Perekaman', 'Transkripsi', 'Risalah Sementara'])
+            ->map(fn ($st) => ['status' => $st, 'jumlah' => (int) ($perTahap[$st] ?? 0)]);
+
         return view('index', [
-            'cuti'        => Anggota::where('status', 'cuti')
-                ->orWhereIn('id', CutiAnggota::padaTanggal(Carbon::today())->pluck('anggota_id'))
+            'cuti'          => $cutiList->count(),
+            'cutiList'      => $cutiList,
+            'anggota'       => Anggota::where('status', Anggota::STATUS_AKTIF)->count(),
+            'akanDatang'    => $rapatHariIni->count(),
+            'rapatBerikut'  => $rapatBerikut,
+            'rapatTerakhir' => $rapatHariIni->last(),
+            'dalamProses'   => $rincianProses->sum('jumlah'),
+            'rincianProses' => $rincianProses,
+            // Tervalidasi dalam 30 hari terakhir menurut tanggal validasi
+            // (data lama tanpa tanggal validasi memakai tanggal rapat)
+            'selesai'       => Risalah::where('status', Risalah::STATUS_VALIDASI)
+                ->where(fn ($q) => $q->whereDate('tgl_validasi', '>=', $batas30)
+                    ->orWhere(fn ($w) => $w->whereNull('tgl_validasi')->whereDate('tgl', '>=', $batas30)))
                 ->count(),
-            'anggota'     => Anggota::count(),
-            'akanDatang'  => Risalah::whereDate('tgl', Carbon::today())->count(),
-            'dalamProses' => Risalah::whereIn('status', Risalah::STATUS_PROSES)->count(),
-            'selesai'     => Risalah::where('status', Risalah::STATUS_VALIDASI)
-                ->whereDate('tgl', '>=', Carbon::today()->subDays(30))
-                ->count(),
+            'hariIni'       => $hari->toDateString(),
         ]);
     }
 
@@ -72,9 +101,8 @@ class IndexController extends Controller
     public function bebanKerja(Request $request)
     {
         // Opsi: hanya masa sidang yang masih punya risalah belum tervalidasi
-        $opsi = MasaSidang::masihAdaRisalahBelumValidasi()
-            ->orderByDesc('start_date')
-            ->get(['id', 'nama', 'tahun_sidang', 'start_date', 'end_date']);
+        $daftar = MasaSidang::daftarBertanggal();
+        $opsi = MasaSidang::masihAdaRisalahBelumValidasi()->sortByDesc('start_date')->values();
 
         if ($request->filled('masa_sidang_id')) {
             $ms = MasaSidang::find($request->masa_sidang_id);
@@ -83,12 +111,17 @@ class IndexController extends Controller
             $ms = $opsi->firstWhere('id', $aktif) ?? $opsi->first();
         }
 
-        $formatOpsi = $opsi->map(fn ($m) => [
-            'id'      => $m->id,
-            'label'   => $m->label,
-            'rentang' => Carbon::parse($m->start_date)->locale('id')->isoFormat('D MMM YYYY') . ' – '
-                . ($m->end_date ? Carbon::parse($m->end_date)->locale('id')->isoFormat('D MMM YYYY') : 'sekarang'),
-        ])->values();
+        $formatOpsi = $opsi->map(function ($m) use ($daftar) {
+            [$mulai, $akhir] = $m->rentangDenganReses($daftar);
+
+            return [
+                'id'      => $m->id,
+                'label'   => $m->label,
+                // rentang termasuk masa reses sesudahnya
+                'rentang' => Carbon::parse($mulai)->locale('id')->isoFormat('D MMM YYYY') . ' – '
+                    . ($akhir ? Carbon::parse($akhir)->locale('id')->isoFormat('D MMM YYYY') : 'sekarang') . ' (termasuk reses)',
+            ];
+        })->values();
 
         if (! $ms) {
             return response()->json(['masa_sidang' => null, 'terpilih' => null, 'opsi' => $formatOpsi, 'maks' => 0, 'data' => []]);
@@ -96,30 +129,42 @@ class IndexController extends Controller
 
         $query = Risalah::query();
         if ($ms->start_date) {
-            $ms->end_date
-                ? $query->whereBetween('tgl', [$ms->start_date, $ms->end_date])
-                : $query->whereDate('tgl', '>=', $ms->start_date);
+            $ms->terapkanRentang($query, $daftar);
         } else {
             $query->whereYear('tgl', Carbon::today()->year);
         }
 
+        // Dihitung per ID pegawai (nama lama tanpa ID dihitung per nama)
+        $namaKini = Anggota::withTrashed()->pluck('nama', 'id');
         $hasil = [];
-        $tambah = function ($nama, $peran) use (&$hasil) {
-            $nama = trim((string) $nama);
-            if ($nama === '') {
+        $tambah = function ($id, $nama, $peran, float $menit = 0) use (&$hasil, $namaKini) {
+            $nama = trim((string) ($id ? ($namaKini[$id] ?? $nama) : $nama));
+            if ($nama === '' || $nama === '-') {
                 return;
             }
-            $hasil[$nama] ??= ['nama' => $nama, 'perekam' => 0, 'transkrip' => 0, 'editor' => 0, 'total' => 0];
-            $hasil[$nama][$peran]++;
-            $hasil[$nama]['total']++;
+            $kunci = $id ? 'id:' . $id : 'nm:' . mb_strtolower($nama);
+            $hasil[$kunci] ??= ['nama' => $nama, 'perekam' => 0, 'transkrip' => 0, 'editor' => 0, 'total' => 0, 'menit_transkrip' => 0];
+            $hasil[$kunci][$peran]++;
+            $hasil[$kunci]['menit_transkrip'] += $menit;
+            $hasil[$kunci]['total']++;
         };
 
-        $query->get(Risalah::KOLOM_PETUGAS)->each(function ($r) use ($tambah) {
-            $tambah($r->perekam_1, 'perekam');
-            $tambah($r->perekam_2, 'perekam');
-            $tambah($r->transkrip, 'transkrip');
-            $tambah($r->editor, 'editor');
+        $query->with('petugas')->get()->each(function (Risalah $r) use ($tambah) {
+            $p = $r->petugasEfektif();
+            $transkrip = $p->where('peran', 'transkrip');
+            // Durasi rapat untuk peran transkrip, dibagi rata bila transkrip lebih dari satu orang
+            $bagian = $transkrip->count() ? (int) $r->durasi_menit / $transkrip->count() : 0;
+            foreach ($p as $o) {
+                if (in_array($o->peran, Risalah::PERAN_TUGAS, true)) {
+                    $tambah($o->anggota_id, $o->nama, $o->peran, $o->peran === 'transkrip' ? $bagian : 0);
+                }
+            }
         });
+
+        foreach ($hasil as &$h) {
+            $h['menit_transkrip'] = (int) round($h['menit_transkrip']);
+        }
+        unset($h);
 
         $data = collect($hasil)->sortByDesc('total')->values();
 

@@ -1,198 +1,160 @@
-/* overflow:hidden pada '*' dihapus: memotong outline fokus, isi SweetAlert,
-   dan membuat halaman tidak bisa di-scroll di HP (form login terpotong). */
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+/* =========================================================
+   Halaman login — palet & gaya mengikuti aplikasi (hijau #548f12, kartu putih,
+   latar #F5F7FF, font Nunito). Notifikasi memakai swal-app.css yang sama.
+   ========================================================= */
+@font-face { font-family: "Nunito"; src: url("../fonts/Nunito/Nunito-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("../fonts/Nunito/Nunito-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("../fonts/Nunito/Nunito-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("../fonts/Nunito/Nunito-ExtraBold.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+
+:root {
+    --hijau: #548f12;
+    --hijau-tua: #3f7a0c;
+    --hijau-muda: #6fa62a;
+    --hijau-lembut: #f1f7ea;
+    --garis: #e3e9dc;
+    --teks: #1f1f2e;
+    --redup: #6c7383;
+    --latar: #F5F7FF;
 }
 
-body {
-    display: flex;
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body.login-page {
     min-height: 100vh;
-    background-color: #ffffff;
-    overflow-x: hidden;
+    font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--teks);
+    background: var(--latar);
+    -webkit-font-smoothing: antialiased;
 }
 
-.login-container {
-    display: flex;
-    width: 100%;
+.login-shell {
+    display: grid;
+    grid-template-columns: minmax(380px, 1fr) minmax(0, 1.15fr);
+    gap: 18px;
+    min-height: 100vh;
+    padding: 18px;
 }
 
-/* Bagian Kiri - Form Login */
-.login-left {
-    background-color: #4057a6; /* Warna biru sesuai gambar */
-    color: #ffffff;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 10%;
+/* ---------- Kolom form ---------- */
+.login-form-side {
+    display: flex; flex-direction: column;
+    background: #fff; border: 1px solid #eceff6; border-radius: 24px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+    padding: 36px clamp(24px, 6vw, 72px) 24px;
+}
+.login-brand img { height: 44px; width: auto; display: block; }
+
+.login-card { width: 100%; max-width: 400px; margin: auto; padding: 32px 0; }
+.login-card h1 { font-size: 1.7rem; font-weight: 800; letter-spacing: -.01em; margin-bottom: 6px; }
+.login-card .sub { color: var(--redup); font-size: .92rem; line-height: 1.55; margin-bottom: 30px; }
+
+.field { margin-bottom: 18px; }
+.field label { display: block; font-size: .8rem; font-weight: 700; color: #4a5160; margin-bottom: 7px; }
+.field .kotak { position: relative; }
+.field .kotak > .mdi:first-child {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    font-size: 1.2rem; color: #9aa394; pointer-events: none; transition: color .15s ease;
+}
+.field input {
+    width: 100%; height: 48px; padding: 0 44px 0 44px;
+    font: inherit; font-size: .92rem; color: var(--teks);
+    background: #fbfcfa; border: 1px solid var(--garis); border-radius: 12px; outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.field input::placeholder { color: #a9afba; }
+.field input:hover { border-color: #cfdcc2; }
+.field input:focus { background: #fff; border-color: var(--hijau); box-shadow: 0 0 0 4px rgba(84, 143, 18, .14); }
+.field .kotak:focus-within > .mdi:first-child { color: var(--hijau); }
+.field.salah input { border-color: #e4808b; box-shadow: 0 0 0 4px rgba(220, 53, 69, .1); }
+
+.lihat-sandi {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent;
+    color: #8a90a0; font-size: 1.2rem; cursor: pointer; display: grid; place-items: center;
+    transition: background-color .15s ease, color .15s ease;
+}
+.lihat-sandi:hover { background: var(--hijau-lembut); color: var(--hijau); }
+.lihat-sandi:focus-visible { outline: 0; box-shadow: 0 0 0 3px rgba(84, 143, 18, .25); }
+
+.capslock { display: none; align-items: center; gap: 5px; margin-top: 7px; font-size: .75rem; font-weight: 600; color: #9a6b00; }
+.capslock.tampil { display: flex; }
+
+.btn-masuk {
+    position: relative; width: 100%; height: 50px; margin-top: 10px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    font: inherit; font-size: .95rem; font-weight: 700; color: #fff;
+    border: 0; border-radius: 12px; cursor: pointer;
+    background: linear-gradient(135deg, var(--hijau-tua), var(--hijau) 55%, var(--hijau-muda));
+    box-shadow: 0 8px 18px rgba(84, 143, 18, .3);
+    transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+}
+.btn-masuk:hover:not(:disabled) { box-shadow: 0 10px 24px rgba(84, 143, 18, .4); filter: brightness(1.04); }
+.btn-masuk:active:not(:disabled) { transform: scale(.98); }
+.btn-masuk:focus-visible { outline: 0; box-shadow: 0 0 0 4px rgba(84, 143, 18, .25), 0 8px 18px rgba(84, 143, 18, .3); }
+.btn-masuk:disabled { cursor: progress; filter: saturate(.7) brightness(1.05); }
+.btn-masuk .putar {
+    display: none; width: 18px; height: 18px; border-radius: 50%;
+    border: 2.5px solid rgba(255, 255, 255, .45); border-top-color: #fff; animation: putar .7s linear infinite;
+}
+.btn-masuk.memuat .putar { display: inline-block; }
+.btn-masuk.memuat .mdi { display: none; }
+@keyframes putar { to { transform: rotate(360deg); } }
+
+.bantuan { margin-top: 18px; font-size: .8rem; color: var(--redup); text-align: center; line-height: 1.5; }
+.bantuan .mdi { color: var(--hijau); }
+
+.login-footer { font-size: .75rem; color: #9aa0ad; text-align: center; }
+
+/* ---------- Kolom ilustrasi ---------- */
+.login-visual {
+    position: relative; overflow: hidden; border-radius: 24px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 28px;
+    padding: 48px clamp(24px, 5vw, 64px);
+    color: #fff;
+    background:
+        radial-gradient(circle at 85% 12%, rgba(255, 255, 255, .16) 0 120px, transparent 121px),
+        radial-gradient(circle at 8% 92%, rgba(255, 255, 255, .10) 0 160px, transparent 161px),
+        linear-gradient(150deg, #3f7a0c 0%, #548f12 50%, #6fa62a 100%);
+}
+.login-visual .ilustrasi {
+    width: min(100%, 520px); aspect-ratio: 13 / 10;
+    background: #fff; border-radius: 22px; padding: 18px;
+    box-shadow: 0 24px 60px rgba(23, 45, 6, .28);
+}
+/* illustration-hijau.jpg: versi hijau dari illustration2.jpg (hanya rona biru yang diubah) */
+.login-visual .ilustrasi img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.login-visual h2 { font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 800; line-height: 1.3; text-align: center; max-width: 30ch; }
+.login-visual ul { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.login-visual li {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+    font-size: .8rem; font-weight: 600; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .22);
 }
 
-.login-left h1 {
-    font-size: 2.5rem;
-    font-weight: 600;
-    margin-bottom: 10px;
+/* ---------- Animasi masuk ---------- */
+.login-card > * { animation: naik .5s cubic-bezier(.4, 0, .2, 1) backwards; }
+.login-card > :nth-child(2) { animation-delay: .04s; }
+.login-card > :nth-child(3) { animation-delay: .08s; }
+.login-visual .ilustrasi { animation: muncul .7s ease .1s backwards; }
+@keyframes naik { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes muncul { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
+.goyang { animation: goyang .4s ease; }
+@keyframes goyang { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* Toast di halaman login tidak terhalang navbar */
+body.login-page .swal2-container:has(> .app-toast) { top: 20px !important; }
+
+/* ---------- Responsif ---------- */
+@media (max-width: 991.98px) {
+    .login-shell { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
+    .login-visual { order: -1; flex-direction: row; justify-content: flex-start; gap: 16px; padding: 18px 20px; border-radius: 18px; }
+    .login-visual .ilustrasi { width: 92px; flex: 0 0 92px; padding: 6px; border-radius: 14px; box-shadow: none; }
+    .login-visual h2 { font-size: 1rem; text-align: left; max-width: none; }
+    .login-visual ul { display: none; }
+    .login-form-side { border-radius: 18px; padding: 28px 22px 18px; }
+    .login-card { padding: 24px 0; }
 }
-
-.welcome-text {
-    font-size: 1rem;
-    margin-bottom: 40px;
-}
-
-.welcome-text a {
-    color: #ffffff;
-    text-decoration: underline;
-    margin-left: 5px;
-}
-
-.form-group {
-    margin-bottom: 20px;
-}
-
-.form-group label {
-    display: block;
-    margin-bottom: 8px;
-    font-size: 0.9rem;
-}
-
-.form-group input[type="email"],
-.form-group input[type="password"] {
-    width: 100%;
-    padding: 12px 15px;
-    border: none;
-    border-radius: 6px;
-    font-size: 1rem;
-    outline: none;
-    transition: box-shadow 0.2s ease;
-}
-
-.form-group input[type="email"]:focus,
-.form-group input[type="password"]:focus {
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45);
-}
-
-.checkbox-group {
-    display: flex;
-    align-items: center;
-    margin-bottom: 30px;
-    font-size: 0.85rem;
-}
-
-.checkbox-group input {
-    margin-right: 8px;
-    cursor: pointer;
-}
-
-.btn-submit {
-    width: 100%;
-    padding: 12px;
-    background-color: #7b94d4; /* Warna tombol biru muda */
-    color: white;
-    border: none;
-    border-radius: 6px;
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
-    margin-bottom: 15px;
-    transition: background-color 0.2s ease, transform 0.15s ease;
-}
-
-.btn-submit:active:not(:disabled) {
-    transform: scale(0.98);
-}
-
-.btn-submit:hover {
-    background-color: #6a82bf;
-}
-
-.btn-submit:disabled {
-    background-color: #a0b2e3;
-    cursor: not-allowed;
-}
-
-.btn-secondary {
-    width: 100%;
-    padding: 12px;
-    background-color: #93a5d8;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    font-size: 1rem;
-    cursor: pointer;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    transition: background-color 0.3s;
-}
-
-.btn-secondary i {
-    margin-right: 10px;
-}
-
-.btn-secondary:hover {
-    background-color: #8295c9;
-}
-
-/* Bagian Kanan - Ilustrasi */
-.login-right {
-    flex: 1;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background-color: #ffffff;
-    padding: 20px;
-}
-
-.login-right img {
-    max-width: 80%;
-    height: auto;
-}
-
-/* Responsivitas untuk Mobile */
-@media (max-width: 768px) {
-    .login-container {
-        flex-direction: column;
-    }
-    .login-left,
-    .login-right {
-        flex: none;
-        width: 100%;
-        min-height: 50vh;
-    }
-    .login-right {
-        order: -1; /* Pindahkan gambar ke atas saat di mobile */
-        min-height: 28vh; /* ilustrasi lebih pendek agar form langsung terlihat */
-    }
-
-    .login-right img {
-        max-height: 24vh;
-        width: auto;
-    }
-    .login-left {
-        padding: 10% 8%;
-        flex: 1 0 auto; /* isi sisa tinggi layar, tanpa area putih di bawah */
-    }
-}
-
-/* Animasi masuk halaman login */
-.login-left > * {
-    animation: loginFadeUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) backwards;
-}
-
-.login-left > *:nth-child(2) { animation-delay: 0.05s; }
-.login-left > *:nth-child(3) { animation-delay: 0.1s; }
-
-.login-right img {
-    animation: loginFadeIn 0.7s ease backwards;
-}
-
-@keyframes loginFadeUp {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes loginFadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
+@media (max-width: 575.98px) {
+    body.login-page .swal2-container:has(> .app-toast) { top: 12px !important; }
 }

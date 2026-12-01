@@ -88,11 +88,10 @@ class SipmtSmokeTest extends TestCase
             ->assertStatus(401)->assertJson(['OUT_STAT' => false]);
 
         $this->postJson('/auth', ['email' => 'admin@dpd.go.id', 'password' => 'rahasia123'])
-            ->assertOk()->assertJson(['OUT_STAT' => true, 'USER' => ['role' => 'admin']])
-            ->assertSessionHas('role', 'admin');
+            ->assertOk()->assertJson(['OUT_STAT' => true, 'USER' => ['role' => 'admin']]);
 
         $this->assertAuthenticatedAs($this->admin);
-        $this->get('/logout')->assertOk()->assertJson(['OUT_STAT' => true]);
+        $this->post('/logout')->assertOk()->assertJson(['OUT_STAT' => true]);
         $this->assertGuest();
     }
 
@@ -104,13 +103,12 @@ class SipmtSmokeTest extends TestCase
         $other = $this->makeAnggota();
         $ruang = RuangRapat::first();
         $unit = UnitKerja::first();
-        DB::table('laporans')->insert(['nama' => 'X', 'jabatan' => 'Y', 'tugas' => 'Rekam', 'jam' => '09:00', 'tgl' => '2026-11-20', 'deskripsi' => 'Z', 'created_at' => now(), 'updated_at' => now()]);
 
         $urls = [
             '/dashboard', '/profil', '/anggota', '/createAnggota', "/viewAnggota/{$other->id}", "/editAnggota/{$other->id}",
             '/ubahPassword', '/risalah', '/risalah?search=Pleno&status=Belum+Terlaksana', '/createRisalah',
             '/createRisalah?tgl_agenda=2026-11-21', "/viewRisalah/{$r->id}", "/editRisalah/{$r->id}", '/exportRisalah',
-            '/allData', '/viewMasaSidang', '/laporan-harian', '/laporan-harian?search=Rekam&tanggal=2026-11-20',
+            '/allData', '/viewMasaSidang',
             '/ruang-rapat', '/create-ruang-rapat', "/edit-ruang-rapat/{$ruang->id}",
             '/unit-kerja', '/create-unit-kerja', "/edit-unit-kerja/{$unit->id}",
         ];
@@ -132,7 +130,8 @@ class SipmtSmokeTest extends TestCase
 
     public function test_dashboard_menghitung_statistik_dengan_benar(): void
     {
-        $this->makeAnggota(['status' => 'cuti']);
+        $sari = $this->makeAnggota();
+        \App\Models\CutiAnggota::create(['anggota_id' => $sari->id, 'mulai' => now()->subDay()->toDateString(), 'selesai' => now()->addDay()->toDateString()]);
         $this->makeRisalah(['tgl' => now()->toDateString(), 'status' => 'Perekaman']);
         $this->makeRisalah(['status' => 'Risalah Sementara']);
         $this->makeRisalah(['tgl' => now()->subDays(5)->toDateString(), 'status' => 'Risalah Validasi']);
@@ -163,7 +162,7 @@ class SipmtSmokeTest extends TestCase
         $this->asAdmin()->postJson('/storeRisalah', $payload)->assertStatus(201)->assertJson(['success' => true]);
 
         $r = Risalah::firstOrFail();
-        $this->assertSame('MS II', $r->masa_sidang);
+        $this->assertSame('Masa Sidang II 2026/2027', $r->masa_sidang);
         $this->assertSame('Belum Terlaksana', $r->status);
         $createdAt = (string) $r->created_at;
 
@@ -172,7 +171,7 @@ class SipmtSmokeTest extends TestCase
             ->assertStatus(201);
         $r->refresh();
         $this->assertSame('RDP Ubah', $r->rapat);
-        $this->assertSame('MS I', $r->masa_sidang);
+        $this->assertSame('Masa Sidang I 2026/2027', $r->masa_sidang);
         $this->assertSame($createdAt, (string) $r->created_at, 'created_at tidak boleh berubah saat update');
         $this->assertSame(1, Risalah::count());
 
@@ -184,13 +183,13 @@ class SipmtSmokeTest extends TestCase
         $this->assertSame(0, Risalah::count());
     }
 
-    public function test_risalah_di_luar_masa_sidang_diisi_strip(): void
+    public function test_risalah_di_luar_masa_sidang_menjadi_masa_reses(): void
     {
         $this->asAdmin()->postJson('/storeRisalah', [
             'unit_kerja' => 'Komite I', 'tgl' => '2026-10-20', 'jam' => '10:00', 'tempat' => 'R',
             'perekam_1' => 'A', 'rapat' => 'RDP', 'agenda' => 'x',
         ])->assertStatus(201);
-        $this->assertSame('-', Risalah::first()->masa_sidang);
+        $this->assertSame('Masa Reses I 2026/2027', Risalah::first()->masa_sidang);
     }
 
     public function test_export_excel_risalah(): void
@@ -202,9 +201,14 @@ class SipmtSmokeTest extends TestCase
 
         $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($res->baseResponse->getFile()->getPathname())->getActiveSheet();
         $this->assertSame('LAPORAN RISALAH RAPAT', $sheet->getCell('A1')->getValue());
-        $this->assertSame(1, $sheet->getCell('A4')->getValue());
-        $this->assertSame(2, $sheet->getCell('A5')->getValue());
-        $this->assertStringContainsString('Agenda A', (string) $sheet->getCell('K4')->getValue());
+        $this->assertSame('No', $sheet->getCell('A4')->getValue());
+        $this->assertSame(1, $sheet->getCell('A5')->getValue());
+        $this->assertSame(2, $sheet->getCell('A6')->getValue());
+        $this->assertStringContainsString('Agenda A', (string) $sheet->getCell('J5')->getValue());
+        $this->assertSame('Perekam', $sheet->getCell('F4')->getValue());
+        // tanggal & jam bertipe nilai Excel, bukan teks
+        $this->assertTrue(\PhpOffice\PhpSpreadsheet\Shared\Date::isDateTime($sheet->getCell('C5')));
+        $this->assertSame('hh:mm', $sheet->getStyle('D5')->getNumberFormat()->getFormatCode());
 
         $this->asAdmin()->postJson('/getExport', ['start' => '2026-11-30', 'end' => '2026-11-01'])->assertStatus(422);
     }
@@ -279,14 +283,15 @@ class SipmtSmokeTest extends TestCase
 
         // login dengan password awal
         $this->postJson('/auth', ['email' => 'budi@dpd.go.id', 'password' => '199001012020121001'])->assertOk();
-        $this->get('/logout');
+        $this->post('/logout');
 
         $this->asAdmin()->postJson("/storeAnggota/{$budi->id}", array_merge($payload, ['nama' => 'Budi S']))->assertOk();
         $this->assertSame('Budi S', $budi->fresh()->nama);
         $this->assertTrue(Hash::check('199001012020121001', $budi->fresh()->password), 'update tidak boleh mengubah password');
 
-        $this->asAdmin()->postJson("/ubahStatustoreAnggota/{$budi->id}", ['status' => 'cuti'])->assertStatus(201);
-        $this->assertSame('cuti', $budi->fresh()->status);
+        $this->asAdmin()->postJson("/storeAnggota/{$budi->id}", array_merge($payload, ['status' => 'nonaktif']))->assertOk();
+        $this->assertSame('nonaktif', $budi->fresh()->status);
+        $this->asAdmin()->postJson("/storeAnggota/{$budi->id}", array_merge($payload, ['status' => 'cuti']))->assertStatus(422);
 
         $this->asAdmin()->postJson("/deleteAnggota/{$this->admin->id}")->assertStatus(422);
         $this->asAdmin()->postJson("/deleteAnggota/{$budi->id}")->assertOk();

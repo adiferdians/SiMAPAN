@@ -15,7 +15,7 @@ class AnggotaController extends Controller
     public function index()
     {
         return view('content.anggota.anggota', [
-            'anggota' => Anggota::orderBy('nama')->paginate(10),
+            'anggota' => Anggota::with('cutiBerjalan')->orderBy('nama')->paginate(10),
         ]);
     }
 
@@ -26,13 +26,21 @@ class AnggotaController extends Controller
 
     public function store(Request $request)
     {
+        // Non-admin hanya boleh mengubah datanya sendiri; role & status diabaikan.
+        $admin = Auth::user()?->role === 'admin';
+        $diriSendiri = $request->id && (int) $request->id === (int) Auth::id();
+        $aturAkses = $admin && ! $diriSendiri; // boleh mengubah role & status
+        if (! $admin && (! $request->id || (int) $request->id !== (int) Auth::id())) {
+            return response()->json(['success' => false, 'message' => 'Anda tidak berhak mengubah data ini'], 403);
+        }
+
         if ($error = $this->validateJson($request->all(), [
             'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
             'nama'        => 'required',
             'nip'         => 'required',
             'telepon'     => 'required',
-            'status'      => 'required',
-            'role'        => 'required',
+            'status'      => $aturAkses ? 'required|in:aktif,nonaktif' : 'nullable',
+            'role'        => $aturAkses ? 'required' : 'nullable',
             'pangkat'     => 'required',
             'jk'          => 'required',
             'jabatan'     => 'required',
@@ -43,7 +51,12 @@ class AnggotaController extends Controller
 
         $anggota = $request->id ? Anggota::findOrFail($request->id) : new Anggota();
 
-        $anggota->fill($request->only(['nama', 'nip', 'telepon', 'status', 'role', 'jk', 'email', 'jabatan']));
+        $kolom = ['nama', 'nip', 'telepon', 'jk', 'email', 'jabatan'];
+        // Role & status hanya diubah admin, dan tidak untuk akunnya sendiri (cegah admin terkunci)
+        if ($aturAkses) {
+            $kolom = [...$kolom, 'status', 'role'];
+        }
+        $anggota->fill($request->only($kolom));
         $anggota->pangkat_golongan = $request->pangkat;
 
         if (! $anggota->exists) {
@@ -88,17 +101,6 @@ class AnggotaController extends Controller
         ]);
     }
 
-    public function ubahStatus(Request $request, $id)
-    {
-        if ($error = $this->validateJson($request->all(), ['status' => 'required'])) {
-            return $error;
-        }
-
-        $anggota = Anggota::findOrFail($id);
-        $anggota->update(['status' => $request->status]);
-
-        return $this->ok('Status berhasil diubah', ['status' => $anggota->status], 201);
-    }
 
     public function ubahPassword()
     {
@@ -143,13 +145,25 @@ class AnggotaController extends Controller
     public function cuti($id)
     {
         $anggota = Anggota::with('cuti')->findOrFail($id);
+        abort_unless($anggota->bolehAturCutiOleh(Auth::user()), 403);
 
-        return view('content.anggota.cuti', compact('anggota'));
+        $hari = now()->startOfDay();
+        [$berjalan, $riwayat] = $anggota->cuti->partition(fn ($c) => $c->selesai->gte($hari));
+
+        return view('content.anggota.cuti', [
+            'anggota'  => $anggota,
+            'berjalan' => $berjalan->sortBy('mulai')->values(),   // sedang & akan datang
+            'riwayat'  => $riwayat->sortByDesc('mulai')->values(), // sudah lewat
+            'hari'     => $hari,
+        ]);
     }
 
     public function storeCuti(Request $request, $id)
     {
         $anggota = Anggota::findOrFail($id);
+        if (! $anggota->bolehAturCutiOleh(Auth::user())) {
+            return response()->json(['success' => false, 'messages' => 'Anda hanya dapat mengatur cuti Anda sendiri.'], 403);
+        }
 
         if ($error = $this->validateJson($request->all(), [
             'mulai'      => 'required|date',
@@ -178,6 +192,11 @@ class AnggotaController extends Controller
 
     public function destroyCuti($cutiId)
     {
+        $cuti = CutiAnggota::with('anggota')->findOrFail($cutiId);
+        if (! $cuti->anggota?->bolehAturCutiOleh(Auth::user()) && ! Auth::user()?->isAdmin()) {
+            return response()->json(['success' => false, 'messages' => 'Anda hanya dapat mengatur cuti Anda sendiri.'], 403);
+        }
+
         return $this->deleteById(CutiAnggota::class, $cutiId);
     }
 
@@ -187,6 +206,7 @@ class AnggotaController extends Controller
         return response()->json([
             'tgl'  => $request->tgl,
             'nama' => CutiAnggota::namaCutiPada($request->tgl),
+            'id'   => $request->tgl ? CutiAnggota::padaTanggal($request->tgl)->pluck('anggota_id')->map(fn ($i) => (string) $i)->values() : [],
         ]);
     }
 }

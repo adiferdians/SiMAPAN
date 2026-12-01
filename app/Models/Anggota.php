@@ -12,6 +12,10 @@ class Anggota extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
+    /** aktif = masih bertugas; nonaktif = pensiun / mutasi (tidak muncul di form jadwal). Cuti dicatat per periode. */
+    public const STATUS_AKTIF = 'aktif';
+    public const STATUS_NONAKTIF = 'nonaktif';
+
     protected $fillable = [
         'nama',
         'nip',
@@ -33,6 +37,26 @@ class Anggota extends Authenticatable
 
     protected static function booted(): void
     {
+        // ID dikosongkan, nama tampilan tetap (juga untuk SQLite yang tidak memakai FK di kolom tambahan)
+        static::forceDeleted(function (Anggota $a) {
+            foreach ([...Risalah::KOLOM_PETUGAS, 'validator'] as $k) {
+                Risalah::withTrashed()->where("{$k}_id", $a->id)->toBase()->update(["{$k}_id" => null]);
+            }
+            RisalahPetugas::where('anggota_id', $a->id)->update(['anggota_id' => null]);
+        });
+        // Nama pegawai berubah: nama di daftar petugas & ringkasan risalah ikut diperbarui
+        static::updated(function (self $m) {
+            if (! $m->wasChanged('nama')) {
+                return;
+            }
+            $ids = RisalahPetugas::where('anggota_id', $m->id)->distinct()->pluck('risalah_id');
+            RisalahPetugas::where('anggota_id', $m->id)->update(['nama' => $m->nama]);
+            Risalah::withTrashed()->whereIn('id', $ids)->get()->each->ringkasPetugas();
+            // data lama yang belum memakai tabel petugas
+            foreach ([...Risalah::KOLOM_PETUGAS, 'validator'] as $k) {
+                Risalah::withTrashed()->whereNotIn('id', $ids)->where("{$k}_id", $m->id)->toBase()->update([$k => $m->nama]);
+            }
+        });
         static::forceDeleted(fn (Anggota $a) => $a->cuti()->delete());
     }
 
@@ -44,5 +68,39 @@ class Anggota extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    /** Periode cuti yang sedang berjalan hari ini (eager load: with('cutiBerjalan')) */
+    public function cutiBerjalan()
+    {
+        $hari = now()->toDateString();
+
+        return $this->hasOne(CutiAnggota::class)
+            ->whereDate('mulai', '<=', $hari)->whereDate('selesai', '>=', $hari)
+            ->orderByDesc('selesai');
+    }
+
+    public function isNonaktif(): bool
+    {
+        return $this->status === self::STATUS_NONAKTIF;
+    }
+
+    /** Admin mengatur cuti semua anggota; anggota hanya cuti dirinya sendiri */
+    public function bolehAturCutiOleh(?self $user): bool
+    {
+        return $user !== null && ($user->isAdmin() || (int) $user->id === (int) $this->id);
+    }
+
+    /** Penanda status untuk tampilan: [teks, kelas, keterangan] */
+    public function penandaStatus(): array
+    {
+        if ($this->isNonaktif()) {
+            return ['Nonaktif', 'off', 'Pensiun / mutasi'];
+        }
+        if ($c = $this->cutiBerjalan) {
+            return ['Cuti', 'cuti', 's.d. ' . $c->selesai->locale('id')->isoFormat('D MMM YYYY')];
+        }
+
+        return ['Aktif', 'ok', null];
     }
 }

@@ -7,18 +7,20 @@
     {{-- Header --}}
     <div class="row pb-2">
         <div class="col-md-12 grid-margin stretch-card">
-            <div class="card-body table-title">
-                <div class="judul">
-                    <h3 class="font-weight-bold">Data Risalah</h3>
-                    <h5 class="font-weight-bold">Kelola Data Risalah Setjen DPD RI</h5>
-                </div>
-                <div>
-                    <button type="button" id="exportRisalah" class="btn btn-outline-success">
-                        <i class="mdi mdi-file-excel"></i> Export Data
-                    </button>
-                    <button type="button" id="addRisalah" class="btn btn-info export">
-                        <i class="mdi mdi-account-plus"></i> Input Data
-                    </button>
+            <div class="card">
+                <div class="card-body table-title">
+                    <div class="judul">
+                        <h3 class="font-weight-bold">Data Risalah</h3>
+                        <h5 class="font-weight-bold">Kelola Data Risalah Setjen DPD RI</h5>
+                    </div>
+                    <div>
+                        <button type="button" id="exportRisalah" class="btn btn-outline-success">
+                            <i class="mdi mdi-file-excel"></i> Export Data
+                        </button>
+                        <button type="button" id="addRisalah" class="btn btn-info export">
+                            <i class="mdi mdi-account-plus"></i> Input Data
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -61,7 +63,7 @@
                         </div>
 
                         @php
-                            $filterLanjutAktif = request()->hasAny(['unit_kerja', 'masa_sidang_id', 'dari', 'sampai']) && (request('unit_kerja') || request('masa_sidang_id') || request('dari') || request('sampai'));
+                        $filterLanjutAktif = request()->hasAny(['unit_kerja', 'masa_sidang_id', 'dari', 'sampai']) && (request('unit_kerja') || request('masa_sidang_id') || request('dari') || request('sampai'));
                         @endphp
                         <button type="button" class="btn btn-outline-secondary btn-filter {{ $filterLanjutAktif ? 'active' : '' }}"
                             data-bs-toggle="collapse" data-bs-target="#filterLanjutan" aria-expanded="{{ $filterLanjutAktif ? 'true' : 'false' }}" aria-controls="filterLanjutan">
@@ -85,7 +87,7 @@
                                     <select name="unit_kerja" id="fUnit" class="form-select form-control input-filter">
                                         <option value="">Semua unit</option>
                                         @foreach ($unitList as $u)
-                                        <option value="{{ $u }}" @selected(request('unit_kerja') === $u)>{{ $u }}</option>
+                                        <option value="{{ $u }}" @selected(request('unit_kerja')===$u)>{{ $u }}</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -94,7 +96,7 @@
                                     <select name="masa_sidang_id" id="fMs" class="form-select form-control input-filter">
                                         <option value="">Semua masa sidang</option>
                                         @foreach ($masaSidangList as $ms)
-                                        <option value="{{ $ms->id }}" @selected((string) request('masa_sidang_id') === (string) $ms->id)>{{ $ms->label }}</option>
+                                        <option value="{{ $ms->id }}" @selected((string) request('masa_sidang_id')===(string) $ms->id)>{{ $ms->label }}</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -122,14 +124,14 @@
                     <div class="table-responsive">
                         <table class="table table-striped table-borderless w-100" style="width: 100% !important;">
                             @php
-                                $sortLink = function ($kolom, $label) use ($sort, $dir) {
-                                    $aktif = $sort === $kolom;
-                                    $arah = $aktif && $dir === 'asc' ? 'desc' : 'asc';
-                                    $url = request()->fullUrlWithQuery(['sort' => $kolom, 'dir' => $arah, 'page' => null]);
-                                    $ikon = $aktif ? ($dir === 'asc' ? 'mdi-arrow-up' : 'mdi-arrow-down') : 'mdi-swap-vertical';
-                                    return '<a href="' . e($url) . '" class="th-sort' . ($aktif ? ' active' : '') . '" title="Urutkan berdasarkan ' . e($label) . '">'
-                                        . e($label) . ' <i class="mdi ' . $ikon . '"></i></a>';
-                                };
+                            $sortLink = function ($kolom, $label) use ($sort, $dir) {
+                            $aktif = $sort === $kolom;
+                            $arah = $aktif && $dir === 'asc' ? 'desc' : 'asc';
+                            $url = request()->fullUrlWithQuery(['sort' => $kolom, 'dir' => $arah, 'page' => null]);
+                            $ikon = $aktif ? ($dir === 'asc' ? 'mdi-arrow-up' : 'mdi-arrow-down') : 'mdi-swap-vertical';
+                            return '<a href="' . e($url) . '" class="th-sort' . ($aktif ? ' active' : '') . '" title="Urutkan berdasarkan ' . e($label) . '">'
+                                . e($label) . ' <i class="mdi ' . $ikon . '"></i></a>';
+                            };
                             @endphp
                             <thead>
                                 <tr>
@@ -155,7 +157,7 @@
 
                                 // Format pesan WA
                                 $tglFormatted = \Carbon\Carbon::parse($item->tgl)->locale('id')->isoFormat('dddd, DD MMM YYYY');
-                                $perekamText = $item->perekam_1 . ($item->perekam_2 ? ' & '.$item->perekam_2 : '');
+                                $perekamText = $item->perekam_1 . ($item->perekam_2 ? ', '.$item->perekam_2 : '');
                                 $waMessage = "Teman-teman, menginformasikan kegiatan Perekaman *{$item->rapat}* pada:\n\n"
                                 . "Hari/Tgl : {$tglFormatted}\n"
                                 . "Perekam : {$perekamText}\n"
@@ -183,7 +185,7 @@
                                                         <i class="mdi mdi-eye-outline mr-2 text-secondary"></i> Detail &amp; Hasil Risalah
                                                     </a>
 
-                                                    @if(session('role') === 'admin')
+                                                    @if(auth()->user()?->role === 'admin')
                                                     <a class="dropdown-item" target="_blank" href="https://api.whatsapp.com/send?text={{ urlencode($waMessage) }}">
                                                         <i class="mdi mdi-share-variant-outline mr-2 text-success"></i> Bagikan
                                                     </a>
@@ -202,7 +204,7 @@
                                     </td>
                                     <td class="table-text">{{ $item->jam }}</td>
                                     <td class="table-text">
-                                        {!! $item->perekam_2 ? e($item->perekam_1) . ' &amp; <br> ' . e($item->perekam_2) : e($item->perekam_1) !!}
+                                        {!! $item->perekam_2 ? e($item->perekam_1) . ',<br>' . e($item->perekam_2) : e($item->perekam_1) !!}
                                     </td>
                                     <td class="table-text">
                                         {{ $item->rapat }}
@@ -227,7 +229,7 @@
                                                 <a class="dropdown-item" href="javascript:void(0)" onclick="changeStatus('{{ $st }}', '{{ $item->id }}')">{{ $st }}</a>
                                                 @endforeach
 
-                                                @if(session('role') === 'admin')
+                                                @if(auth()->user()?->role === 'admin')
                                                 <a class="dropdown-item" href="javascript:void(0)" onclick="changeStatus('Risalah Validasi', '{{ $item->id }}')">Risalah Validasi</a>
                                                 @endif
                                             </div>
@@ -297,7 +299,7 @@
     }
 
     function editRisalah(id) {
-        openModal('/editRisalah/' + id, 'Data Risalah');
+        openModal('/editRisalah/' + id, 'Ubah Risalah');
     }
 
     function changeStatus(status, id) {

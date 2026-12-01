@@ -20,8 +20,8 @@ class AnggotaFactory extends Factory
             'nama' => $this->faker->name(),
             'nip' => $this->faker->unique()->numerify('##################'), // Menghasilkan 18 digit angka unik untuk NIP
             'telepon' => $this->faker->phoneNumber(), // Menghasilkan format nomor telepon yang lebih realistis
-            'status' => $this->faker->text(5), // Tidak perlu diubah jika sudah sesuai
-            'role' => $this->faker->randomElement(['admin', 'user', 'moderator']), // Memilih dari daftar peran (role) yang sudah ditentukan
+            'status' => 'aktif',
+            'role' => $this->faker->randomElement(['admin', 'anggota']),
             'jk' => $this->faker->randomElement(['Laki-laki', 'Perempuan']),
             'pangkat_golongan' => $this->faker->text(5),
             'jabatan' => $this->faker->text(5),

@@ -1,6 +1,6 @@
 @php
     $foto = $anggota->foto_profil ? asset('storage/profile/' . $anggota->foto_profil) : asset('assets/images/faces/user.png');
-    $aktif = strtolower((string) $anggota->status) === 'aktif';
+    [$stTeks, $stKelas, $stKet] = $anggota->penandaStatus();
     $info = [
         ['mdi-card-account-details-outline', 'NIP', $anggota->nip],
         ['mdi-phone-outline', 'Telepon', $anggota->telepon],
@@ -16,7 +16,7 @@
             <h4>{{ $anggota->nama }}</h4>
             <p>{{ $anggota->jabatan ?: '-' }}</p>
             <div class="ad-badges">
-                <span class="ad-badge {{ $aktif ? 'ok' : 'off' }}"><i class="mdi mdi-circle-medium"></i>{{ ucfirst($anggota->status ?: '-') }}</span>
+                <span class="ad-badge {{ $stKelas }}" @if ($stKet) title="{{ $stKet }}" @endif><i class="mdi mdi-circle-medium"></i>{{ $stTeks }}@if ($stKelas === 'cuti') <small>{{ $stKet }}</small>@endif</span>
                 <span class="ad-badge role"><i class="mdi {{ $anggota->role === 'admin' ? 'mdi-shield-account-outline' : 'mdi-account-outline' }}"></i>{{ ucfirst($anggota->role ?: '-') }}</span>
             </div>
         </div>

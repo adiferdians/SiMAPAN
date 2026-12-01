@@ -28,6 +28,17 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        // Login: 5 percobaan per menit untuk tiap kombinasi email + IP
+        // (per email agar satu kantor di balik IP yang sama tidak saling terblokir)
+        RateLimiter::for('login', function (Request $request) {
+            return Limit::perMinute(5)
+                ->by(mb_strtolower(trim((string) $request->input('email'))) . '|' . $request->ip())
+                ->response(fn ($r, array $headers) => response()->json([
+                    'OUT_STAT' => false,
+                    'MESSAGE'  => 'Terlalu banyak percobaan login. Coba lagi dalam ' . ($headers['Retry-After'] ?? 60) . ' detik.',
+                ], 429, $headers));
+        });
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')

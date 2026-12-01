@@ -19,19 +19,46 @@
         </div>
     </div>
 
-    <h6 class="cuti-sub">Jadwal tercatat</h6>
+    @php
+        $baris = function ($c) use ($hari) {
+            $tgl = $c->mulai->locale('id')->isoFormat('D MMM YYYY')
+                . ($c->mulai->equalTo($c->selesai) ? '' : ' – ' . $c->selesai->locale('id')->isoFormat('D MMM YYYY'));
+            $tanda = $c->selesai->lt($hari) ? ['Selesai', 'lewat'] : ($c->mulai->gt($hari) ? ['Akan datang', 'nanti'] : ['Sedang cuti', 'kini']);
+            return [$tgl, $tanda];
+        };
+    @endphp
+
+    <h6 class="cuti-sub">Sedang &amp; akan datang</h6>
     <ul class="cuti-list" id="cutiList">
-        @forelse ($anggota->cuti->sortByDesc('mulai') as $c)
+        @forelse ($berjalan as $c)
+        @php [$tgl, [$tTeks, $tKelas]] = $baris($c); @endphp
         <li>
             <i class="mdi mdi-calendar-range"></i>
             <div>
-                <strong>{{ $c->mulai->locale('id')->isoFormat('D MMM YYYY') }}@if (! $c->mulai->equalTo($c->selesai)) – {{ $c->selesai->locale('id')->isoFormat('D MMM YYYY') }}@endif</strong>
+                <strong>{{ $tgl }} <span class="cuti-tanda {{ $tKelas }}">{{ $tTeks }}</span></strong>
                 <small>{{ $c->keterangan ?: '-' }} · {{ $c->mulai->diffInDays($c->selesai) + 1 }} hari</small>
             </div>
             <button type="button" class="btn btn-action btn-outline-danger cuti-hapus" data-id="{{ $c->id }}" title="Hapus" aria-label="Hapus"><i class="mdi mdi-delete-outline"></i></button>
         </li>
         @empty
-        <li class="lp-empty">Belum ada jadwal cuti.</li>
+        <li class="lp-empty">Tidak ada cuti yang sedang berjalan atau dijadwalkan.</li>
+        @endforelse
+    </ul>
+
+    <h6 class="cuti-sub">Riwayat</h6>
+    <ul class="cuti-list cuti-riwayat" id="cutiRiwayat">
+        @forelse ($riwayat as $c)
+        @php [$tgl] = $baris($c); @endphp
+        <li>
+            <i class="mdi mdi-calendar-check-outline"></i>
+            <div>
+                <strong>{{ $tgl }}</strong>
+                <small>{{ $c->keterangan ?: '-' }} · {{ $c->mulai->diffInDays($c->selesai) + 1 }} hari</small>
+            </div>
+            <button type="button" class="btn btn-action btn-outline-danger cuti-hapus" data-id="{{ $c->id }}" title="Hapus" aria-label="Hapus"><i class="mdi mdi-delete-outline"></i></button>
+        </li>
+        @empty
+        <li class="lp-empty">Belum ada riwayat cuti.</li>
         @endforelse
     </ul>
 </div>
@@ -52,15 +79,15 @@
                 mulai: $('#cutiMulai').val(),
                 selesai: $('#cutiSelesai').val(),
                 keterangan: $('#cutiKet').val(),
-            }).then(muatUlang).catch(err => {
+            }).then(() => { muatUlang(); window.cutiBerubah = true; }).catch(err => {
                 const d = err.response?.data;
                 Swal.fire({ icon: 'error', title: 'Gagal', text: d?.messages || 'Terjadi kesalahan.' });
             }).finally(() => $b.prop('disabled', false));
         });
-        $('#cutiList').on('click', '.cuti-hapus', function() {
+        $('#cutiList, #cutiRiwayat').on('click', '.cuti-hapus', function() {
             const id = $(this).data('id');
             Swal.fire({ title: 'Hapus jadwal cuti ini?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal', reverseButtons: true })
-                .then(r => r.isConfirmed && axios.post(`/cuti/${id}/hapus`).then(muatUlang));
+                .then(r => r.isConfirmed && axios.post(`/cuti/${id}/hapus`).then(() => { muatUlang(); window.cutiBerubah = true; }));
         });
     })();
 </script>

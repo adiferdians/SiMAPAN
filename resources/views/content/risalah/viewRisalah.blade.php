@@ -6,7 +6,11 @@
         'Perekaman' => 'ht-status-perekaman',
     ];
     $tgl = \Carbon\Carbon::parse($risalah->tgl)->locale('id');
-    $bolehHapusSemua = session('role') === 'admin';
+    $bolehHapusSemua = auth()->user()?->role === 'admin';
+    $bolehIsi = $risalah->bolehIsiPenyelesaianOleh(auth()->user());
+    $fmt = fn ($d) => $d ? $d->locale('id')->isoFormat('D MMMM YYYY') : '-';
+    $sudahValidasi = $risalah->status === \App\Models\Risalah::STATUS_VALIDASI;
+    $ketValidasi = $risalah->tgl_validasi ? 'Divalidasi ' . $risalah->tgl_validasi->locale('id')->isoFormat('D MMM YYYY') : '';
 @endphp
 <div class="risalah-detail">
     {{-- Ringkasan --}}
@@ -25,8 +29,7 @@
     <div class="rd-grid">
         <div><span>Unit Kerja</span><strong>{{ $risalah->unit_kerja ?: '-' }}</strong></div>
         <div><span>Masa Sidang</span><strong>{{ $risalah->masa_sidang ?: '-' }}</strong></div>
-        <div><span>Perekam 1</span><strong>{{ $risalah->perekam_1 ?: '-' }}</strong></div>
-        <div><span>Perekam 2</span><strong>{{ $risalah->perekam_2 ?: '-' }}</strong></div>
+        <div><span>Perekam</span><strong>{{ $risalah->petugasPeran('perekam')->pluck('nama')->implode(', ') ?: '-' }}</strong></div>
         <div><span>Transkrip</span><strong>{{ $risalah->transkrip ?: '-' }}</strong></div>
         <div><span>Editor</span><strong>{{ $risalah->editor ?: '-' }}</strong></div>
     </div>
@@ -36,9 +39,56 @@
         <div class="rd-agenda">{!! $risalah->agenda !!}</div>
     </div>
 
-    {{-- Hasil risalah (lampiran PDF / Word) --}}
+    {{-- Hasil risalah: data penyelesaian + lampiran PDF / Word --}}
     <div class="rd-section">
-        <h6>Hasil Risalah <small>PDF atau Word (.docx), maks. 20 MB</small></h6>
+        <h6>Hasil Risalah</h6>
+
+        <div class="rp-box" id="penyelesaian">
+            @if ($bolehIsi)
+            <div class="rp-grid">
+                <div>
+                    <label for="rpSelesai"><i class="mdi mdi-file-check-outline"></i> Tanggal selesai</label>
+                    <input type="date" class="form-control" id="rpSelesai" min="{{ $risalah->tgl }}" value="{{ $risalah->tgl_selesai?->format('Y-m-d') }}">
+                </div>
+                <div>
+                    <label for="rpDurasi"><i class="mdi mdi-timer-outline"></i> Durasi rapat</label>
+                    <div class="rp-durasi">
+                        <input type="number" class="form-control" id="rpDurasi" min="1" max="1440" step="1" inputmode="numeric" placeholder="0" value="{{ $risalah->durasi_menit }}">
+                        <span>menit</span>
+                    </div>
+                    <small class="rp-terbaca" id="rpDurasiTeks">{{ $risalah->durasi_menit ? \App\Models\Risalah::durasiTerbaca($risalah->durasi_menit) : '' }}</small>
+                </div>
+                <div class="rp-lebar">
+                    <label for="rpValidator_cari"><i class="mdi mdi-check-decagram-outline"></i> Validator <span class="rp-ket">bisa lebih dari 1 orang</span></label>
+                    @php $idVal = $risalah->petugasPeran('validator')->pluck('anggota_id')->filter()->map(fn ($i) => (int) $i)->all(); @endphp
+                    <div class="agf-multi" data-ikon="mdi-check-decagram-outline" data-judul="Validator"
+                         data-placeholder="{{ $sudahValidasi ? 'Pilih validator' : 'Terisi otomatis saat status menjadi Risalah Validasi' }}">
+                        <select id="rpValidator" multiple hidden @disabled(! $sudahValidasi)>
+                            @foreach ($pegawai as $p)
+                            <option value="{{ $p->id }}" @selected(in_array((int) $p->id, $idVal, true))>{{ $p->nama }}</option>
+                            @endforeach
+                            @foreach ($risalah->petugasPeran('validator')->whereNull('anggota_id') as $teks)
+                            <option value="nama:{{ $teks->nama }}" selected>{{ $teks->nama }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <small class="rp-terbaca" id="rpValidasiTeks">{{ $ketValidasi }}</small>
+                </div>
+            </div>
+            <div class="rp-aksi">
+                <small><i class="mdi mdi-information-outline"></i> Tanggal selesai &amp; validator terisi otomatis saat status diubah; bisa dikoreksi manual.</small>
+                <button type="button" class="btn btn-primary btn-sm" id="rpSimpan"><i class="mdi mdi-content-save-outline"></i> Simpan</button>
+            </div>
+            @else
+            <div class="rp-grid rp-baca">
+                <div><span><i class="mdi mdi-file-check-outline"></i> Tanggal selesai</span><strong>{{ $fmt($risalah->tgl_selesai) }}</strong></div>
+                <div><span><i class="mdi mdi-check-decagram-outline"></i> Validator</span><strong>{{ $risalah->validator ?: '-' }}</strong>@if ($ketValidasi)<small class="rp-terbaca">{{ $ketValidasi }}</small>@endif</div>
+                <div><span><i class="mdi mdi-timer-outline"></i> Durasi rapat</span><strong>{{ \App\Models\Risalah::durasiTerbaca($risalah->durasi_menit) }}</strong></div>
+            </div>
+            @endif
+        </div>
+
+        <p class="rp-sub">File hasil risalah <small>PDF atau Word (.docx), maks. 20 MB</small></p>
         <ul class="lampiran-list" id="lampiranList">
             @forelse ($risalah->lampirans as $l)
             <li data-id="{{ $l->id }}">
@@ -72,13 +122,15 @@
         @if ($risalah->statusLogs->isEmpty())
         <p class="rd-muted">Belum ada riwayat perubahan status.</p>
         @else
-        <ol class="status-timeline">
-            @foreach ($risalah->statusLogs as $log)
-            <li>
+        <ol class="status-timeline" id="statusTimeline">
+            @foreach ($risalah->statusLogs->sortBy('id') as $log)
+            <li @class(['terkini' => $loop->last])>
                 <span class="st-dot"></span>
-                <div>
-                    <strong>{{ $log->status_lama ? $log->status_lama . ' → ' : 'Dibuat: ' }}{{ $log->status_baru }}</strong>
-                    <small>{{ $log->nama_pengubah ?: 'Sistem' }} · {{ $log->created_at->locale('id')->isoFormat('D MMM YYYY, HH:mm') }}</small>
+                <div class="st-isi">
+                    <strong>{{ $log->status_baru }}</strong>
+                    <small class="st-dari">{{ $log->status_lama ? 'dari ' . $log->status_lama : 'Dibuat' }}</small>
+                    <small>{{ $log->nama_pengubah ?: 'Sistem' }}</small>
+                    <small>{{ $log->created_at->locale('id')->isoFormat('D MMM YYYY, HH:mm') }}</small>
                 </div>
             </li>
             @endforeach
@@ -158,4 +210,38 @@
                 });
         });
     })();
+
+    // ===== Data penyelesaian risalah =====
+    (function() {
+        const $btn = $('#rpSimpan');
+        if (!$btn.length) return;
+        const teksDurasi = m => {
+            m = parseInt(m, 10);
+            if (!m || m < 1) return '';
+            const j = Math.floor(m / 60), s = m % 60;
+            return [j ? `${j} jam` : '', s ? `${s} menit` : ''].filter(Boolean).join(' ');
+        };
+        $('#rpDurasi').on('input', function() { $('#rpDurasiTeks').text(teksDurasi(this.value)); });
+        $btn.on('click', function() {
+            $btn.prop('disabled', true);
+            const kirim = {
+                tgl_selesai: $('#rpSelesai').val() || null,
+                durasi_menit: $('#rpDurasi').val() || null,
+            };
+            if (!$('#rpValidator').prop('disabled')) kirim.validator = $('#rpValidator').val() || [];
+            axios.post('/risalah/{{ $risalah->id }}/penyelesaian', kirim).then(({ data }) => {
+                const tv = data?.data?.tgl_validasi;
+                $('#rpValidasiTeks').text(tv ? 'Divalidasi ' + new Date(tv).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Data penyelesaian disimpan.', timer: 1800, showConfirmButton: false });
+            })
+              .catch(err => {
+                  const d = err.response?.data;
+                  Swal.fire({ icon: 'error', title: 'Gagal', text: d?.messages || d?.message || 'Terjadi kesalahan.' });
+              })
+              .finally(() => $btn.prop('disabled', false));
+        });
+    })();
+
+    // Riwayat status mendatar: geser ke entri terbaru (kanan)
+    (function() { const t = document.getElementById('statusTimeline'); if (t) t.scrollLeft = t.scrollWidth; })();
 </script>

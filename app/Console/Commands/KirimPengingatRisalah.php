@@ -15,13 +15,6 @@ class KirimPengingatRisalah extends Command
 
     protected $description = 'Kirim pengingat H-1 kepada pegawai yang bertugas pada rapat';
 
-    private const PERAN = [
-        'perekam_1' => 'perekam',
-        'perekam_2' => 'perekam',
-        'transkrip' => 'transkrip',
-        'editor'    => 'editor',
-    ];
-
     public function handle(): int
     {
         $tanggal = $this->option('tanggal')
@@ -31,18 +24,22 @@ class KirimPengingatRisalah extends Command
         $terkirim = 0;
         $gagalEmail = 0;
 
-        foreach (Risalah::whereDate('tgl', $tanggal)->get() as $risalah) {
-            // Kelompokkan peran per nama: satu orang = satu pengingat per rapat
-            $perNama = [];
-            foreach (self::PERAN as $kolom => $peran) {
-                $nama = trim((string) $risalah->{$kolom});
-                if ($nama !== '') {
-                    $perNama[$nama][] = $peran;
+        foreach (Risalah::with('petugas')->whereDate('tgl', $tanggal)->get() as $risalah) {
+            // Kelompokkan peran per pegawai: satu orang = satu pengingat per rapat
+            $perOrang = [];
+            foreach ($risalah->petugasEfektif()->whereIn('peran', Risalah::PERAN_TUGAS) as $p) {
+                $nama = trim((string) $p->nama);
+                if ($p->anggota_id || $nama !== '') {
+                    $kunci = $p->anggota_id ? 'id:' . $p->anggota_id : 'nm:' . $nama;
+                    $perOrang[$kunci]['id'] = $p->anggota_id;
+                    $perOrang[$kunci]['nama'] = $nama;
+                    $perOrang[$kunci]['peran'][] = $p->peran;
                 }
             }
 
-            foreach ($perNama as $nama => $peran) {
-                $anggota = Anggota::where('nama', $nama)->first();
+            foreach ($perOrang as $o) {
+                $anggota = $o['id'] ? Anggota::find($o['id']) : Anggota::where('nama', $o['nama'])->first();
+                $peran = $o['peran'];
                 if (! $anggota) {
                     continue;
                 }

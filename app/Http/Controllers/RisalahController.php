@@ -11,6 +11,8 @@ use App\Models\RisalahStatusLog;
 use App\Models\RuangRapat;
 use App\Models\UnitKerja;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -37,9 +39,8 @@ class RisalahController extends Controller
             })
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->when($request->filled('unit_kerja'), fn ($q) => $q->where('unit_kerja', $request->unit_kerja))
-            ->when($masaSidang && $masaSidang->start_date, function ($q) use ($masaSidang) {
-                $q->whereBetween('tgl', [$masaSidang->start_date, $masaSidang->end_date ?: Carbon::today()->toDateString()]);
-            })
+            // Masa sidang termasuk masa reses sesudahnya
+            ->when($masaSidang && $masaSidang->start_date, fn ($q) => $masaSidang->terapkanRentang($q))
             ->when($request->filled('dari'), fn ($q) => $q->whereDate('tgl', '>=', $request->dari))
             ->when($request->filled('sampai'), fn ($q) => $q->whereDate('tgl', '<=', $request->sampai))
             ->orderBy($sort, $dir)
@@ -67,27 +68,45 @@ class RisalahController extends Controller
     public function store(Request $request)
     {
         if ($error = $this->validateJson($request->all(), [
-            'unit_kerja' => 'required',
-            'tgl'        => 'required|date',
-            'jam'        => 'required',
-            'tempat'     => 'required',
-            'perekam_1'  => 'required',
-            'rapat'      => 'required',
-            'agenda'     => 'required',
+            'unit_kerja'     => 'required_without:unit_kerja_id',
+            'unit_kerja_id'  => 'nullable|integer|exists:unit_kerjas,id',
+            'tgl'            => 'required|date',
+            'jam'            => ['required', 'regex:/^\\s*\\d{1,2}[:.]\\d{2}([:.]\\d{2})?\\s*$/'],
+            'tempat'         => 'required_without:ruang_rapat_id',
+            'ruang_rapat_id' => 'nullable|integer|exists:ruang_rapats,id',
+            // Petugas: array ID per peran (form baru) atau teks/kolom lama perekam_1/_id dst. (klien lama)
+            'perekam.*'      => ['nullable', 'string', 'regex:/^(\d+|nama:.+)$/'],
+            'transkrip.*'    => ['nullable', 'string', 'regex:/^(\d+|nama:.+)$/'],
+            'editor.*'       => ['nullable', 'string', 'regex:/^(\d+|nama:.+)$/'],
+            'perekam_1_id'   => 'nullable|integer|exists:anggotas,id',
+            'perekam_2_id'   => 'nullable|integer|exists:anggotas,id',
+            'transkrip_id'   => 'nullable|integer|exists:anggotas,id',
+            'editor_id'      => 'nullable|integer|exists:anggotas,id',
+            'rapat'          => 'required',
+            'agenda'         => 'required',
         ])) {
             return $error;
         }
 
-        $data = $request->only([
-            'unit_kerja', 'tgl', 'jam', 'tempat', 'perekam_1', 'perekam_2',
-            'transkrip', 'editor', 'rapat', 'agenda',
-        ]);
+        $relasi = $this->relasi($request);
+        $petugas = $this->petugasDariRequest($request, $relasi);
+        if (! $petugas) {
+            return response()->json(['success' => false, 'messages' => 'Pegawai yang dipilih tidak ditemukan.'], 422);
+        }
+        if (empty($petugas['perekam'])) {
+            return response()->json(['success' => false, 'messages' => 'Perekam wajib diisi minimal 1 orang.'], 422);
+        }
+
+        $data = $request->only(['tgl', 'jam', 'rapat', 'agenda']) + $relasi;
+        // Kolom petugas lama diisi ulang sebagai ringkasan setelah petugas disimpan
+        foreach (Risalah::KOLOM_PETUGAS as $k) {
+            unset($data[$k], $data["{$k}_id"]);
+        }
         $data['status'] = $request->status ?: Risalah::STATUS_BELUM;
-        $data['masa_sidang'] = MasaSidang::namaUntukTanggal($request->tgl);
 
         // Cek bentrok jadwal (perekam / ruang / cuti). Bisa diabaikan bila user sudah konfirmasi.
         if (! $request->boolean('abaikan_bentrok')) {
-            $bentrok = $this->cekBentrok($data, $request->id ? (int) $request->id : null);
+            $bentrok = $this->cekBentrok($data, $petugas, $request->id ? (int) $request->id : null);
             if ($bentrok) {
                 return response()->json([
                     'success'  => false,
@@ -100,33 +119,44 @@ class RisalahController extends Controller
         }
 
         try {
-            if ($request->id) {
-                $risalah = Risalah::findOrFail($request->id);
-                $statusLama = $risalah->status;
-                $risalah->update($data);
-                RisalahStatusLog::catat($risalah, $statusLama, $risalah->status);
-            } else {
-                $risalah = Risalah::create($data);
-                RisalahStatusLog::catat($risalah, null, $risalah->status);
-            }
+            DB::transaction(function () use ($request, $data, $petugas) {
+                if ($request->id) {
+                    $risalah = Risalah::findOrFail($request->id);
+                    $statusLama = $risalah->status;
+                    $risalah->update($data);
+                    RisalahStatusLog::catat($risalah, $statusLama, $risalah->status);
+                } else {
+                    $risalah = Risalah::create($data + ['perekam_1' => $petugas['perekam'][0]['nama']]);
+                    RisalahStatusLog::catat($risalah, null, $risalah->status);
+                }
+                foreach ($petugas as $peran => $orang) {
+                    $risalah->aturPetugas($peran, $orang);
+                }
+            });
         } catch (\Throwable $e) {
             return $this->serverError($e);
         }
 
-        return $this->ok('Data berhasil diinputkan', $data, 201);
+        return $this->ok('Data berhasil diinputkan', $data + ['petugas' => $petugas], 201);
     }
 
     public function showRisalah($id)
     {
         return view('content.risalah.viewRisalah', [
-            'risalah' => Risalah::with(['statusLogs', 'lampirans'])->findOrFail($id),
+            'risalah' => $r = Risalah::with(['statusLogs', 'lampirans', 'petugas'])->findOrFail($id),
+            // pilihan validator (pegawai aktif + validator saat ini walau nonaktif)
+            'pegawai' => Anggota::where('status', Anggota::STATUS_AKTIF)
+                ->orWhereIn('id', $r->petugasPeran('validator')->pluck('anggota_id')->filter())
+                ->orderBy('nama')->get(['id', 'nama']),
         ]);
     }
 
     public function editRisalah($id)
     {
-        return view('content.risalah.editRisalah', $this->formOptions() + [
-            'risalah' => Risalah::findOrFail($id),
+        $risalah = Risalah::findOrFail($id);
+
+        return view('content.risalah.editRisalah', $this->formOptions($risalah) + [
+            'risalah' => $risalah,
         ]);
     }
 
@@ -142,6 +172,66 @@ class RisalahController extends Controller
         RisalahStatusLog::catat($risalah, $statusLama, $risalah->status);
 
         return $this->ok('Status berhasil diubah', ['status' => $risalah->status], 201);
+    }
+
+    /** Simpan tanggal selesai, tanggal validasi, dan durasi rapat (dari detail risalah) */
+    public function simpanPenyelesaian(Request $request, $id)
+    {
+        $risalah = Risalah::findOrFail($id);
+        if (! $risalah->bolehIsiPenyelesaianOleh(Auth::user())) {
+            return response()->json(['success' => false, 'messages' => 'Hanya admin atau petugas risalah ini yang dapat mengubah data penyelesaian.'], 403);
+        }
+
+        if ($error = $this->validateJson($request->all(), [
+            'tgl_selesai'  => 'nullable|date|after_or_equal:' . $risalah->tgl,
+            'validator_id' => 'nullable|integer|exists:anggotas,id',
+            'validator'    => 'nullable|array',
+            'validator.*'  => ['nullable', 'string', 'regex:/^(\d+|nama:.+)$/'],
+            'durasi_menit' => 'nullable|integer|min:1|max:1440',
+        ], [
+            'tgl_selesai.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal rapat.',
+            'validator_id.exists'        => 'Pegawai validator tidak ditemukan.',
+            'durasi_menit.max'           => 'Durasi maksimal 1440 menit (24 jam).',
+        ])) {
+            return $error;
+        }
+
+        $risalah->fill([
+            'tgl_selesai'  => $request->tgl_selesai ?: null,
+            'durasi_menit' => $request->filled('durasi_menit') ? (int) $request->durasi_menit : null,
+        ]);
+
+        // Validator diganti manual (hanya bila status sudah Risalah Validasi). Klien lama: validator_id tunggal.
+        $kirimValidator = $request->has('validator') || $request->has('validator_id');
+        if ($kirimValidator) {
+            $masukan = $request->has('validator') ? (array) $request->input('validator', []) : array_filter([(string) $request->validator_id]);
+            $orang = [];
+            foreach ($masukan as $v) {
+                $v = trim((string) $v);
+                if (ctype_digit($v) && ($a = Anggota::withTrashed()->find((int) $v))) {
+                    $orang[] = ['id' => $a->id, 'nama' => $a->nama];
+                } elseif (str_starts_with($v, 'nama:') && ($n = trim(substr($v, 5))) !== '') {
+                    $orang[] = ['id' => null, 'nama' => $n];
+                } elseif ($v !== '') {
+                    return response()->json(['success' => false, 'messages' => 'Pegawai validator tidak ditemukan.'], 422);
+                }
+            }
+            $orang = Risalah::unikOrang($orang);
+            if ($orang && $risalah->status !== Risalah::STATUS_VALIDASI) {
+                return response()->json(['success' => false, 'messages' => 'Validator hanya dapat diisi bila status risalah sudah Risalah Validasi.'], 422);
+            }
+            $kunci = fn ($list) => collect($list)->map(fn ($o) => $o['id'] ? 'id:' . $o['id'] : 'nm:' . mb_strtolower($o['nama']))->sort()->values()->all();
+            $lama = $risalah->petugasPeran('validator')->map(fn ($p) => ['id' => $p->anggota_id, 'nama' => $p->nama])->all();
+            if ($kunci($lama) !== $kunci($orang)) {
+                $risalah->aturPetugas('validator', $orang);
+                $risalah->tgl_validasi = $orang ? now()->toDateString() : null;
+            }
+        }
+        $risalah->save();
+
+        return $this->ok('Data penyelesaian disimpan', $risalah->only(['tgl_selesai', 'tgl_validasi', 'validator_id', 'validator', 'durasi_menit']) + [
+            'validator_list' => $risalah->petugasPeran('validator')->pluck('nama')->all(),
+        ]);
     }
 
     public function destroyRisalah($id)
@@ -177,20 +267,21 @@ class RisalahController extends Controller
      *
      * @return string[] daftar pesan (kosong bila aman)
      */
-    private function cekBentrok(array $data, ?int $abaikanId = null): array
+    private function cekBentrok(array $data, array $petugas, ?int $abaikanId = null): array
     {
         $pesan = [];
         $tgl = Carbon::parse($data['tgl'])->toDateString();
         $menit = fn ($jam) => preg_match('/^(\d{1,2}):(\d{2})/', (string) $jam, $m) ? ((int) $m[1]) * 60 + (int) $m[2] : null;
         $jamBaru = $menit($data['jam'] ?? null);
 
-        $perekamBaru = collect([$data['perekam_1'] ?? null, $data['perekam_2'] ?? null])
-            ->map(fn ($n) => mb_strtolower(trim((string) $n)))->filter()->values();
-        $tempatBaru = mb_strtolower(trim((string) ($data['tempat'] ?? '')));
+        // Sama bila ID sama; bila salah satu belum punya ID (data lama), bandingkan nama
+        $sama = fn ($idA, $nmA, $idB, $nmB) => ($idA && $idB)
+            ? (int) $idA === (int) $idB
+            : (trim((string) $nmA) !== '' && mb_strtolower(trim((string) $nmA)) === mb_strtolower(trim((string) $nmB)));
 
-        $lain = Risalah::whereDate('tgl', $tgl)
+        $lain = Risalah::with('petugas')->whereDate('tgl', $tgl)
             ->when($abaikanId, fn ($q) => $q->whereKeyNot($abaikanId))
-            ->get(['id', 'rapat', 'jam', 'tempat', 'perekam_1', 'perekam_2']);
+            ->get();
 
         foreach ($lain as $r) {
             $jamLain = $menit($r->jam);
@@ -198,23 +289,25 @@ class RisalahController extends Controller
                 continue;
             }
 
-            if ($tempatBaru !== '' && mb_strtolower(trim((string) $r->tempat)) === $tempatBaru) {
+            if ($sama($data['ruang_rapat_id'] ?? null, $data['tempat'] ?? null, $r->ruang_rapat_id, $r->tempat)) {
                 $pesan[] = "Ruang {$r->tempat} sudah dipakai untuk \"{$r->rapat}\" pukul {$r->jam}.";
             }
 
-            $sama = collect([$r->perekam_1, $r->perekam_2])
-                ->filter()
-                ->filter(fn ($n) => $perekamBaru->contains(mb_strtolower(trim($n))));
-            foreach ($sama as $nama) {
-                $pesan[] = "{$nama} sudah bertugas merekam \"{$r->rapat}\" pukul {$r->jam}.";
+            foreach ($r->petugasPeran('perekam') as $p) {
+                foreach ($petugas['perekam'] ?? [] as $o) {
+                    if ($sama($p->anggota_id, $p->nama, $o['id'], $o['nama'])) {
+                        $pesan[] = "{$p->nama} sudah bertugas merekam \"{$r->rapat}\" pukul {$r->jam}.";
+                    }
+                }
             }
         }
 
-        $petugas = collect(Risalah::KOLOM_PETUGAS)->map(fn ($k) => trim((string) ($data[$k] ?? '')))->filter()->unique();
-        $cuti = collect(CutiAnggota::namaCutiPada($tgl))->map(fn ($n) => mb_strtolower($n));
-        foreach ($petugas as $nama) {
-            if ($cuti->contains(mb_strtolower($nama))) {
-                $pesan[] = "{$nama} sedang cuti pada tanggal tersebut.";
+        $idCuti = CutiAnggota::padaTanggal($tgl)->pluck('anggota_id')->map(fn ($i) => (int) $i)->all();
+        foreach ($petugas as $orang) {
+            foreach ($orang as $o) {
+                if ($o['id'] && in_array((int) $o['id'], $idCuti, true)) {
+                    $pesan[] = "{$o['nama']} sedang cuti pada tanggal tersebut.";
+                }
             }
         }
 
@@ -224,10 +317,85 @@ class RisalahController extends Controller
     /**
      * Data dropdown untuk form create/edit risalah.
      */
-    private function formOptions(): array
+    /**
+     * Ubah input form menjadi ID + nama tampilan.
+     * Menerima *_id (form baru) atau nama (data/klien lama); nama dicocokkan ke data master.
+     */
+    private function relasi(Request $request): array
+    {
+        $cari = function (string $model, $id, $nama): array {
+            if ($id && ($m = $model::find($id))) {
+                return [$m->id, $m->nama];
+            }
+            $nama = trim((string) $nama);
+            if ($nama === '') {
+                return [null, null];
+            }
+            $m = $model::whereRaw('LOWER(TRIM(nama)) = ?', [mb_strtolower($nama)])->first();
+
+            return [$m?->id, $m?->nama ?? $nama];
+        };
+
+        $out = [];
+        foreach (Risalah::KOLOM_PETUGAS as $k) {
+            // "transkrip"/"editor" berupa array = format baru (diproses di petugasDariRequest)
+            $nama = $request->input($k);
+            [$out["{$k}_id"], $out[$k]] = $cari(Anggota::class, $request->input("{$k}_id"), is_array($nama) ? null : $nama);
+        }
+        [$out['unit_kerja_id'], $out['unit_kerja']] = $cari(UnitKerja::class, $request->input('unit_kerja_id'), $request->input('unit_kerja'));
+        [$out['ruang_rapat_id'], $out['tempat']] = $cari(RuangRapat::class, $request->input('ruang_rapat_id'), $request->input('tempat'));
+
+        return $out;
+    }
+
+    /**
+     * Petugas per peran dari request: array ID / "nama:Teks" (form baru) atau kolom lama (klien lama).
+     * Mengembalikan null bila ada ID yang tidak ditemukan.
+     *
+     * @return array<string, array<int, array{id: ?int, nama: string}>>|null
+     */
+    private function petugasDariRequest(Request $request, array $relasi): ?array
+    {
+        $hasil = [];
+        foreach (Risalah::PERAN_TUGAS as $peran) {
+            $orang = [];
+            if (is_array($request->input($peran))) {
+                foreach ($request->input($peran, []) as $v) {
+                    $v = trim((string) $v);
+                    if ($v === '') {
+                        continue;
+                    }
+                    if (ctype_digit($v)) {
+                        $a = Anggota::withTrashed()->find((int) $v);
+                        if (! $a) {
+                            return null;
+                        }
+                        $orang[] = ['id' => $a->id, 'nama' => $a->nama];
+                    } elseif (str_starts_with($v, 'nama:') && ($n = trim(substr($v, 5))) !== '') {
+                        $orang[] = ['id' => null, 'nama' => $n]; // nama teks dari data lama
+                    }
+                }
+            } else {
+                foreach (Risalah::PETA_KOLOM_LAMA[$peran] as $k) {
+                    if (($relasi["{$k}_id"] ?? null) || trim((string) ($relasi[$k] ?? '')) !== '') {
+                        $orang[] = ['id' => $relasi["{$k}_id"] ?? null, 'nama' => (string) $relasi[$k]];
+                    }
+                }
+            }
+            $hasil[$peran] = Risalah::unikOrang($orang);
+        }
+
+        return $hasil;
+    }
+
+    private function formOptions(?Risalah $risalah = null): array
     {
         return [
-            'anggota' => Anggota::where('status', 'aktif')->orderBy('nama')->get(['id', 'nama']),
+            // Pegawai nonaktif (pensiun/mutasi) disembunyikan; yang cuti tetap muncul dan ditandai per tanggal rapat.
+            // Pegawai nonaktif yang sudah tercatat di risalah tetap muncul agar tidak hilang saat disimpan.
+            'anggota' => Anggota::where('status', Anggota::STATUS_AKTIF)
+                ->when($risalah, fn ($q) => $q->orWhereIn('id', $risalah->idPetugas()))
+                ->orderBy('nama')->get(['id', 'nama']),
             'unit'    => UnitKerja::orderBy('nama')->get(['id', 'nama']),
             'ruang'   => RuangRapat::orderBy('nama')->get(['id', 'nama']),
         ];

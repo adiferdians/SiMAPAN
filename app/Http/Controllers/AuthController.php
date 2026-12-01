@@ -20,18 +20,9 @@ class AuthController extends Controller
         ]);
 
         if (Auth::attempt($credentials)) {
-            $request->session()->regenerate(); // Bagus, ini sudah benar untuk mencegah session fixation saat login.
+            $request->session()->regenerate();
             $user = Auth::user();
 
-            // CATATAN: Menyimpan data ini secara manual ke session sebenarnya redundan 
-            // karena Anda bisa mengaksesnya langsung via Auth::user()->nama atau Auth::user()->role.
-            session([
-                'id' => $user->id,
-                'nama' => $user->nama,
-                'role' => $user->role,
-                'jabatan' => $user->jabatan,
-                'nip' => $user->nip,
-            ]);
 
             return response()->json([
                 'OUT_STAT' => true,
@@ -53,10 +44,10 @@ class AuthController extends Controller
     {
         Auth::logout();
 
-        // WAJIB: Hancurkan sesi dan hapus semua data session (termasuk id, nama, role manual Anda)
+        // Hancurkan sesi
         $request->session()->invalidate();
 
-        // WAJIB: Buat ulang token CSRF baru agar token lama tidak bisa disalahgunakan
+        // Token CSRF baru
         $request->session()->regenerateToken();
 
         return response()->json([
