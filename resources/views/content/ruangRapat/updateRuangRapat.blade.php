@@ -4,21 +4,21 @@
                               <div class="card-body">
                                   <div class="form-group">
                                       <label for="nama">Nama Ruangan</label>
-                                      <input type="text" id="id" value="{{$ruang[0]->id}}" hidden>
-                                      <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama Ruangan" value="{{$ruang[0]->nama}}">
+                                      <input type="text" id="id" value="{{$ruang->id}}" hidden>
+                                      <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama Ruangan" value="{{$ruang->nama}}">
                                   </div>
                                   <div class="form-group">
-                                      <label for="Pangkat">Lantai</label>
-                                      <input type="text" class="form-control form-control-sm" id="lantai" placeholder="Lantai" value="{{$ruang[0]->lantai}}">
+                                      <label for="lantai">Lantai</label>
+                                      <input type="text" class="form-control form-control-sm" id="lantai" placeholder="Lantai" value="{{$ruang->lantai}}">
                                   </div>
                                   <div class="form-group">
-                                      <label for="tempat">Lokasi</label>
+                                      <label for="gedung">Lokasi</label>
                                       <input
                                           class="form-control form-control-sm"
                                           list="gedung_options"
                                           id="gedung"
                                           placeholder="Pilih atau ketik gedung..."
-                                          value="{{$ruang[0]->gedung}}">
+                                          value="{{$ruang->gedung}}">
 
                                       <datalist id="gedung_options">
                                           <option value="A">

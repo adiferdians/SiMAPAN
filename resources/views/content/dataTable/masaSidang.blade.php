@@ -34,7 +34,7 @@ $listMasaSidang = [
     @endforeach
 
     <div class="text-right mt-3">
-        <button type="button" class="btn btn-secondary mr-2" data-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-secondary mr-2" data-bs-dismiss="modal">Batal</button>
         <button type="button" class="btn btn-primary" id="btnSimpanTanggal">Simpan Perubahan</button>
     </div>
 </form>

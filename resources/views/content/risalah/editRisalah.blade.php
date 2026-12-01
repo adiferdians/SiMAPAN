@@ -4,12 +4,12 @@
             <div class="card-body">
                 <div class="form-group">
                     <label for="unit_kerja">Unit Kerja</label>
-                    <input type="text" id="id" value="{{$risalah[0]->id}}" hidden>
-                    <input type="text" id="status" value="{{$risalah[0]->status}}" hidden>
+                    <input type="text" id="id" value="{{$risalah->id}}" hidden>
+                    <input type="text" id="status" value="{{$risalah->status}}" hidden>
                     <select class="form-select" id="unit_kerja">
                         <option disabled selected>Pilih Unit Kerja</option>
                         @foreach ($unit as $item)
-                        <option value="{{ $item->nama }}" {{$risalah[0]->unit_kerja == $item->nama ? "selected" : ""}}>{{ $item->nama }}</option>
+                        <option value="{{ $item->nama }}" {{$risalah->unit_kerja == $item->nama ? "selected" : ""}}>{{ $item->nama }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -17,13 +17,13 @@
                     <div class="col-md-6 grid-margin separasi">
                         <div class="form-group">
                             <label for="tgl">Tanggal</label>
-                            <input type="date" class="form-control form-control-sm" id="tgl" value="{{ date('Y-m-d', strtotime($risalah[0]->tgl)) }}">
+                            <input type="date" class="form-control form-control-sm" id="tgl" value="{{ date('Y-m-d', strtotime($risalah->tgl)) }}">
                         </div>
                     </div>
                     <div class="col-md-6 grid-margin separasi">
                         <div class="form-group">
                             <label for="jam">Jam</label>
-                            <input type="time" class="form-control form-control-sm" id="jam" value="{{$risalah[0]->jam}}">
+                            <input type="time" class="form-control form-control-sm" id="jam" value="{{$risalah->jam}}">
                         </div>
                     </div>
                 </div>
@@ -32,7 +32,7 @@
                     <select class="form-select" id="tempat">
                         <option disabled selected>Pilih Ruang Rapat</option>
                         @foreach ($ruang as $item)
-                        <option value="{{ $item->nama }}" {{$item->nama == $risalah[0]->tempat ? "selected" : ""}}>{{ $item->nama }}</option>
+                        <option value="{{ $item->nama }}" {{$item->nama == $risalah->tempat ? "selected" : ""}}>{{ $item->nama }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -43,7 +43,7 @@
                             <select class="form-select" id="perekam_1">
                                 <option disabled selected>Pilih Perekam 1</option>
                                 @foreach ($anggota as $item)
-                                <option value="{{ $item->nama }}" {{$item->nama == $risalah[0]->perekam_1 ? "selected" : ""}}>{{ $item->nama }}</option>
+                                <option value="{{ $item->nama }}" {{$item->nama == $risalah->perekam_1 ? "selected" : ""}}>{{ $item->nama }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -54,7 +54,7 @@
                             <select class="form-select" id="perekam_2">
                                 <option disabled selected>Pilih Perekam 2</option>
                                 @foreach ($anggota as $item)
-                                <option value="{{ $item->nama }}" {{$item->nama == $risalah[0]->perekam_2 ? "selected" : ""}}>{{ $item->nama }}</option>
+                                <option value="{{ $item->nama }}" {{$item->nama == $risalah->perekam_2 ? "selected" : ""}}>{{ $item->nama }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -71,7 +71,7 @@
                             <select class="form-select" id="transkrip">
                                 <option disabled selected>Pilih Transkriptor</option>
                                 @foreach ($anggota as $item)
-                                <option value="{{ $item->nama }}" {{$item->nama == $risalah[0]->transkrip ? "selected" : ""}}>{{ $item->nama }}</option>
+                                <option value="{{ $item->nama }}" {{$item->nama == $risalah->transkrip ? "selected" : ""}}>{{ $item->nama }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -82,7 +82,7 @@
                             <select class="form-select" id="editor">
                                 <option disabled selected>Pilih Editor</option>
                                 @foreach ($anggota as $item)
-                                <option value="{{ $item->nama }}" {{$item->nama == $risalah[0]->editor ? "selected" : ""}}>{{ $item->nama }}</option>
+                                <option value="{{ $item->nama }}" {{$item->nama == $risalah->editor ? "selected" : ""}}>{{ $item->nama }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -90,11 +90,11 @@
                 </div>
                 <div class="form-group">
                     <label for="rapat">Rapat</label>
-                    <input type="text" class="form-control form-control-sm" id="rapat" placeholder="Rapat" value="{{ $risalah[0]->rapat }}">
+                    <input type="text" class="form-control form-control-sm" id="rapat" placeholder="Rapat" value="{{ $risalah->rapat }}">
                 </div>
                 <div class="form-group">
                     <label for="agenda">Agenda</label>
-                    <div id="agenda">{!! $risalah[0]->agenda !!}</div>
+                    <div id="agenda">{!! $risalah->agenda !!}</div>
                 </div>
             </div>
         </div>
@@ -128,7 +128,7 @@
         const rapat = $('#rapat').val();
         const agenda = quill.root.innerHTML;
 
-        axios.post('/storeRisalah/' + id, {
+        simpanRisalah('/storeRisalah/' + id, {
             unit_kerja,
             tgl,
             jam,
@@ -153,12 +153,13 @@
                 location.reload();
             })
         }).catch((err) => {
+            if (err?.dibatalkan) return;
             console.log(err);
             Swal.fire({
                 title: 'Error',
                 position: 'top-end',
                 icon: 'error',
-                text: err.response.data.error.details,
+                text: err.response?.data?.error?.details || err.response?.data?.messages || 'Terjadi kesalahan sistem',
                 showConfirmButton: false,
                 width: '400px',
                 timer: 3000

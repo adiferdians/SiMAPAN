@@ -4,12 +4,12 @@
                               <div class="card-body">
                                   <div class="form-group">
                                       <label for="nama">Nama Unit Kerja</label>
-                                      <input type="text" id="id" value="{{$unit[0]->id}}" hidden>
-                                      <input type="text" class="form-control" id="nama" placeholder="Nama Unit Kerja" value="{{$unit[0]->nama}}">
+                                      <input type="text" id="id" value="{{$unit->id}}" hidden>
+                                      <input type="text" class="form-control" id="nama" placeholder="Nama Unit Kerja" value="{{$unit->nama}}">
                                   </div>
                                   <div class="form-group">
                                       <label for="deskripsi">Deskripsi</label>
-                                      <input type="text" class="form-control" id="deskripsi" placeholder="Deskripsi" value="{{$unit[0]->deskripsi}}">
+                                      <input type="text" class="form-control" id="deskripsi" placeholder="Deskripsi" value="{{$unit->deskripsi}}">
                                   </div>
                               </div>
                           </div>

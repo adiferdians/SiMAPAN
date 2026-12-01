@@ -12,7 +12,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Pengingat H-1 untuk petugas rapat (aktifkan Task Scheduler: php artisan schedule:run tiap menit)
+        $schedule->command('risalah:kirim-pengingat')->dailyAt('15:00');
     }
 
     /**

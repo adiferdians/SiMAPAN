@@ -31,4 +31,9 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'pengingat' => [
+        // Kirim juga pengingat H-1 lewat email (butuh MAIL_* di .env yang benar)
+        'email' => env('PENGINGAT_EMAIL', false),
+    ],
+
 ];

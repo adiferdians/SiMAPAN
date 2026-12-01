@@ -3,42 +3,30 @@
 namespace App\Http\Controllers;
 
 use App\Models\Anggota;
+use App\Models\CutiAnggota;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class AnggotaController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        $anggota = Anggota::orderBy('nama')->paginate(10);
-
         return view('content.anggota.anggota', [
-            'anggota' => $anggota
+            'anggota' => Anggota::orderBy('nama')->paginate(10),
         ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function createAnggota()
     {
-        return view("content.anggota.createAnggota");
+        return view('content.anggota.createAnggota');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        $validate = Validator::make($request->all(), [
+        if ($error = $this->validateJson($request->all(), [
             'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
             'nama'        => 'required',
             'nip'         => 'required',
@@ -48,194 +36,157 @@ class AnggotaController extends Controller
             'pangkat'     => 'required',
             'jk'          => 'required',
             'jabatan'     => 'required',
-            'email'       => 'required|email',
-        ]);
-
-        if ($validate->fails()) {
-            return response()->json([
-                'success' => false,
-                'error'   => [
-                    'message' => 'Validation Failed!!',
-                    'details' => $validate->errors()->all()
-                ]
-            ], 422);
+            'email'       => ['required', 'email', Rule::unique('anggotas', 'email')->ignore($request->id)],
+        ])) {
+            return $error;
         }
 
-        DB::beginTransaction();
+        $anggota = $request->id ? Anggota::findOrFail($request->id) : new Anggota();
+
+        $anggota->fill($request->only(['nama', 'nip', 'telepon', 'status', 'role', 'jk', 'email', 'jabatan']));
+        $anggota->pangkat_golongan = $request->pangkat;
+
+        if (! $anggota->exists) {
+            // Password awal = NIP (wajib diganti lewat menu Ubah Password)
+            $anggota->password = Hash::make($request->nip);
+        }
+
+        $oldFoto = $anggota->foto_profil;
+
         try {
-            $data = [
-                'nama'             => $request->nama,
-                'nip'              => $request->nip,
-                'telepon'          => $request->telepon,
-                'status'           => $request->status,
-                'role'             => $request->role,
-                'pangkat_golongan' => $request->pangkat,
-                'jk'               => $request->jk,
-                'email'            => $request->email,
-                'jabatan'          => $request->jabatan,
-                'updated_at'       => Carbon::now()->toDateTimeString(),
-            ];
-
-            // Cari data lama jika operasi UPDATE
-            $existingAnggota = $request->id ? Anggota::find($request->id) : null;
-
-            // Proses Upload File Foto
             if ($request->hasFile('foto_profil')) {
-                // Hapus foto lama dari lokasi yang SAMA (folder 'profile')
-                if ($existingAnggota && $existingAnggota->foto_profil) {
-                    Storage::disk('public')->delete('profile/' . $existingAnggota->foto_profil);
-                }
-
                 $file = $request->file('foto_profil');
-                $filename = time() . '_' . $file->getClientOriginalName();
-
-                // Simpan file ke storage/app/public/profile
+                $filename = time() . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
                 $file->storeAs('profile', $filename, 'public');
-
-                // PERBAIKAN: Masukkan ke key 'foto_profil' (bukan 'foto')
-                $data['foto_profil'] = $filename;
+                $anggota->foto_profil = $filename;
             }
 
-            if ($request->id) {
-                Anggota::where('id', $request->id)->update($data);
-            } else {
-                $data['created_at'] = Carbon::now()->toDateTimeString();
-                Anggota::insert($data);
-            }
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Data berhasil diinputkan',
-                'data'    => $data
-            ], 200);
-        } catch (\Exception $e) {
-            DB::rollback();
-
-            return response()->json([
-                'success'  => false,
-                'messages' => $e->getMessage()
-            ], 400);
+            $anggota->save();
+        } catch (\Throwable $e) {
+            return $this->serverError($e);
         }
+
+        // Hapus foto lama hanya setelah data baru tersimpan
+        if ($oldFoto && $oldFoto !== $anggota->foto_profil) {
+            Storage::disk('public')->delete('profile/' . $oldFoto);
+        }
+
+        return $this->ok('Data berhasil diinputkan', $anggota->only(['id', 'nama', 'email', 'foto_profil']));
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function showAnggota($id)
     {
-        $anggota = Anggota::where('id', $id)->get();
         return view('content.anggota.viewAnggota', [
-            'anggota' => $anggota
+            'anggota' => Anggota::findOrFail($id),
         ]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function editAnggota($id)
     {
-        $anggota = Anggota::where('id', $id)->get();
         return view('content.anggota.updateAnggota', [
-            'anggota' => $anggota
+            'anggota' => Anggota::findOrFail($id),
         ]);
     }
 
     public function ubahStatus(Request $request, $id)
     {
-        $validate = Validator::make($request->all(), [
-            'status'   => 'required'
-        ]);
-
-        if ($validate->fails()) {
-            return response()->json([
-                'success' => false,
-                'error' => [
-                    'message' => 'Validation Vailed!!',
-                    'details' => $validate->errors()->all()
-                ]
-            ], 422);
+        if ($error = $this->validateJson($request->all(), ['status' => 'required'])) {
+            return $error;
         }
 
-        DB::beginTransaction();
-        try {
-            $data = [
-                'status' => $request->status,
-                'updated_at' => Carbon::now()->toDateTimeString(),
-            ];
+        $anggota = Anggota::findOrFail($id);
+        $anggota->update(['status' => $request->status]);
 
-            Anggota::where('id', $id)->update($data);
-            DB::commit();
-
-            return response()->json(['success' => true, 'message' => 'Status berhasil diubah', 'data' => $data], 201);
-        } catch (\Exception $e) {
-            DB::rollback();
-
-            return response()->json(['success' => false, 'messages' => $e->getMessage()], 400);
-        }
+        return $this->ok('Status berhasil diubah', ['status' => $anggota->status], 201);
     }
 
     public function ubahPassword()
     {
-        $anggota = Anggota::orderByDesc('id')->get();
-        return view('content.anggota.ubahPassword', [
-            'anggota' => $anggota
-        ]);
+        return view('content.anggota.ubahPassword');
     }
 
     public function kirimPassword(Request $request)
     {
-        $id = Session::get('id');
-        $anggota = Anggota::where('id', $id)->first();
+        $anggota = Auth::user();
 
-        $validate = Validator::make($request->all(), [
+        if ($error = $this->validateJson($request->all(), [
             'passwordLama' => [
                 'required',
                 function ($attribute, $value, $fail) use ($anggota) {
-                    if (!Hash::check($value, $anggota->password)) {
+                    if (! Hash::check($value, $anggota->password)) {
                         $fail('Password lama tidak sesuai.');
                     }
                 },
             ],
-            'passwordBaru' => 'required|min:6',
+            'passwordBaru'       => 'required|min:6',
             'passwordKonfirmasi' => 'required|min:6|same:passwordBaru',
-        ]);
+        ])) {
+            return $error;
+        }
 
-        if ($validate->fails()) {
+        $anggota->update(['password' => Hash::make($request->passwordBaru)]);
+
+        return $this->ok('Password anda berhasil diubah', null, 201);
+    }
+
+    public function destroyAnggota($id)
+    {
+        if ((int) $id === (int) Auth::id()) {
+            return response()->json(['success' => false, 'message' => 'Tidak bisa menghapus akun sendiri'], 422);
+        }
+
+        return $this->deleteById(Anggota::class, $id);
+    }
+
+    /* ===================== Jadwal cuti ===================== */
+
+    public function cuti($id)
+    {
+        $anggota = Anggota::with('cuti')->findOrFail($id);
+
+        return view('content.anggota.cuti', compact('anggota'));
+    }
+
+    public function storeCuti(Request $request, $id)
+    {
+        $anggota = Anggota::findOrFail($id);
+
+        if ($error = $this->validateJson($request->all(), [
+            'mulai'      => 'required|date',
+            'selesai'    => 'required|date|after_or_equal:mulai',
+            'keterangan' => 'nullable|string|max:255',
+        ])) {
+            return $error;
+        }
+
+        $tumpang = $anggota->cuti()
+            ->whereDate('mulai', '<=', $request->selesai)
+            ->whereDate('selesai', '>=', $request->mulai)
+            ->exists();
+        if ($tumpang) {
             return response()->json([
                 'success' => false,
-                'error' => [
-                    'message' => 'Validation Vailed!!',
-                    'details' => $validate->errors()->all()
-                ]
+                'messages' => 'Rentang cuti bertumpuk dengan cuti lain yang sudah tercatat.',
+                'error' => ['message' => 'Validasi gagal!', 'details' => ['Rentang cuti bertumpuk dengan cuti lain yang sudah tercatat.']],
             ], 422);
         }
 
-        DB::beginTransaction();
-        try {
-            $data = [
-                'password' => Hash::make($request->passwordBaru),
-                'updated_at' => Carbon::now()->toDateTimeString(),
-            ];
+        $cuti = $anggota->cuti()->create($request->only(['mulai', 'selesai', 'keterangan']));
 
-            Anggota::where('id', $id)->update($data);
-            DB::commit();
-
-            return response()->json(['success' => true, 'message' => 'Password anda berhasil diubah', 'data' => $data], 201);
-        } catch (\Exception $e) {
-            DB::rollback();
-
-            return response()->json(['success' => false, 'messages' => $e->getMessage()], 400);
-        }
+        return $this->ok('Jadwal cuti disimpan', $cuti, 201);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroyAnggota($id)
+    public function destroyCuti($cutiId)
     {
-        $data = new Anggota();
-        $data->where('id', $id)->delete();
+        return $this->deleteById(CutiAnggota::class, $cutiId);
+    }
+
+    /** Nama pegawai yang cuti pada tanggal tertentu (untuk menandai pilihan di form risalah) */
+    public function tidakTersedia(Request $request)
+    {
+        return response()->json([
+            'tgl'  => $request->tgl,
+            'nama' => CutiAnggota::namaCutiPada($request->tgl),
+        ]);
     }
 }

@@ -36,7 +36,7 @@
                                          <h5 class="th-text">NIP</h5>
                                      </th>
                                      <th>
-                                         <h5 class="th-text">Jataban</h5>
+                                         <h5 class="th-text">Jabatan</h5>
                                      </th>
                                      <th>
                                          <h5 class="th-text">Telepon</h5>
@@ -44,10 +44,11 @@
                                      <th>
                                          <h5 class="th-text">Status</h5>
                                      </th>
+                                     <th class="text-end">Aksi</th>
                                  </tr>
                              </thead>
                              <tbody>
-                                 @foreach($anggota as $item)
+                                 @forelse($anggota as $item)
                                  <tr>
                                      <td class="font-weight-bold">{{ $anggota->firstItem() + $loop->index }}</td>
                                      <td class="font-weight-bold">{{$item->nama}}</td>
@@ -91,15 +92,27 @@
                                      @endif
                                      <td style="display: flex; justify-content: center;">
                                          @if (session('role') === 'admin')
-                                         <button type="button" class="btn btn-action btn-outline-info" onclick="editAnggota({{$item->id}})"><i class="mdi mdi-pencil"></i></button>
+                                         <button type="button" class="btn btn-action btn-outline-info" onclick="editAnggota({{$item->id}})" title="Ubah" aria-label="Ubah"><i class="mdi mdi-pencil"></i></button>
                                          @endif
-                                         <button type="button" class="btn btn-action btn-outline-secondary" onclick="viewAnggota({{$item->id}})"><i class="mdi mdi-book-open-variant"></i></button>
                                          @if (session('role') === 'admin')
-                                         <button type="button" class="btn btn-action btn-outline-danger" onclick="deleteAnggota({{$item->id}})"><i class="mdi mdi-delete-forever"></i></button>
+                                         <button type="button" class="btn btn-action btn-outline-warning" onclick="cutiAnggota({{$item->id}})" title="Jadwal cuti" aria-label="Jadwal cuti"><i class="mdi mdi-calendar-remove-outline"></i></button>
+                                         @endif
+                                         <button type="button" class="btn btn-action btn-outline-secondary" onclick="viewAnggota({{$item->id}})" title="Lihat detail" aria-label="Lihat detail"><i class="mdi mdi-book-open-variant"></i></button>
+                                         @if (session('role') === 'admin')
+                                         <button type="button" class="btn btn-action btn-outline-danger" onclick="deleteAnggota({{$item->id}})" title="Hapus" aria-label="Hapus"><i class="mdi mdi-delete-forever"></i></button>
                                          @endif
                                      </td>
                                  </tr>
-                                 @endforeach
+                                 @empty
+                                 <tr class="table-empty-row">
+                                     <td colspan="7">
+                                         <div class="table-empty">
+                                             <i class="mdi mdi-database-off-outline"></i>
+                                             <p>Belum ada data anggota.</p>
+                                         </div>
+                                     </td>
+                                 </tr>
+                                 @endforelse
                              </tbody>
                          </table>
                          {{ $anggota->links() }}
@@ -140,6 +153,18 @@
              });
      }
 
+     function cutiAnggota(id) {
+         axios.get('/anggota/' + id + '/cuti')
+             .then(function(response) {
+                 $('.modal-title').html("Jadwal Cuti");
+                 $('.modal-body').html(response.data);
+                 $('#myModal').modal('show');
+             })
+             .catch(function(error) {
+                 console.log(error);
+             });
+     }
+
      function editAnggota(id) {
          axios.get('/editAnggota/' + id)
              .then(function(response) {
@@ -155,8 +180,8 @@
 
      function deleteAnggota(id) {
          Swal.fire({
-             title: 'Are you sure?',
-             text: "The deleted data cannot be recovered!",
+             title: 'Hapus anggota ini?',
+             text: "Data dipindahkan ke Data Terhapus dan masih dapat dipulihkan admin.",
              icon: 'warning',
              showCancelButton: true,
              confirmButtonText: 'Hapus',

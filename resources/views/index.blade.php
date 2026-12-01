@@ -56,13 +56,19 @@
 </div>
 @push('scripts')
 <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.14/index.global.min.js'></script>
+<script src='https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.14/locales/id.global.min.js'></script>
 <script>
     $(document).ready(function() {
         var calendarEl = document.getElementById('calendar');
         var calendar = new FullCalendar.Calendar(calendarEl, {
+            // Bahasa Indonesia & tombol bergaya aplikasi
+            locale: 'id',
+            buttonText: { today: 'Hari ini' },
+            headerToolbar: { left: 'title', center: '', right: 'today prev,next' },
+            fixedWeekCount: false,
+            dayMaxEvents: 3,
             // 1. Tampilkan waktu event
             displayEventTime: true,
-            dayMaxEvents: false,
             // 2. Format tampilan jam (contoh: 14:30 atau 02:30 PM)
             eventTimeFormat: { 
                 hour: '2-digit',

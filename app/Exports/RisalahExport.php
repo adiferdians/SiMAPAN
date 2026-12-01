@@ -20,6 +20,7 @@ class RisalahExport implements FromQuery, WithHeadings, WithMapping, WithStyles,
 
     protected $startDate;
     protected $endDate;
+    protected int $rowNumber = 0;
 
     public function __construct($startDate, $endDate)
     {
@@ -96,14 +97,12 @@ class RisalahExport implements FromQuery, WithHeadings, WithMapping, WithStyles,
      */
     public function map($row): array
     {
-        static $no = 1;
-
         $tgl = $row->tgl ? Carbon::parse($row->tgl)
             ->locale('id')
             ->translatedFormat('l, d-m-Y') : '';
 
         return [
-            $no++,
+            ++$this->rowNumber,
             $row->unit_kerja,
             $tgl,
             $row->jam,

@@ -11,7 +11,7 @@
                     <input type="email" class="form-control form-control-sm" id="nip" placeholder="NIP">
                 </div>
                 <div class="form-group">
-                    <label for="Telepon">Telepon</label>
+                    <label for="telepon">Telepon</label>
                     <input type="text" class="form-control form-control-sm" id="telepon" placeholder="Telepon">
                 </div>
                 <div class="form-group">
@@ -24,7 +24,7 @@
         <div class="card">
             <div class="card-body">
                 <div class="form-group">
-                    <label for="Pangkat">Pangkat</label>
+                    <label for="pangkat">Pangkat</label>
                     <input type="text" class="form-control form-control-sm" id="pangkat" placeholder="Pangkat">
                 </div>
                 <div class="form-group">

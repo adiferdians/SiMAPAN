@@ -32,15 +32,25 @@
                                 <i class="mdi mdi-calendar-blank mr-1"></i> V
                             </button>
                         </div>
-                        <div class="dropdown">
-                            <button type="button" class="btn btn-outline-success dropdown-toggle" id="btnDropdownTahun" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                        <div class="dropdown" style="position: relative !important;">
+                            <button type="button"
+                                class="btn btn-outline-success dropdown-toggle"
+                                id="btnDropdownTahun"
+                                data-bs-toggle="dropdown"
+                                data-bs-display="static"
+                                aria-haspopup="true"
+                                aria-expanded="false">
                                 <i class="mdi mdi-filter-variant mr-1"></i> Pilih Tahun
                             </button>
-                            <div class="dropdown-menu dropdown-menu-right" id="dropdownMenuTahun" aria-labelledby="btnDropdownTahun">
+
+                            <div class="dropdown-menu dropdown-menu-end"
+                                id="dropdownMenuTahun"
+                                aria-labelledby="btnDropdownTahun"
+                                style="top: 100% !important; margin-top: 5px !important;">
                                 <span class="dropdown-item text-muted">Memuat...</span>
                             </div>
                         </div>
-                        <button type="button" class="btn btn-outline-dark" onclick="viewMasaSidang()" title="Atur Rentang Tanggal">
+                        <button type="button" class="btn btn-outline-dark" onclick="viewMasaSidang()" title="Atur Rentang Tanggal" aria-label="Atur rentang tanggal masa sidang">
                             <i class="mdi mdi-dots-vertical"></i>
                         </button>
                     </div>
@@ -121,19 +131,55 @@
     document.addEventListener("DOMContentLoaded", function() {
         const container = document.getElementById('excel-table');
 
+        // Header berikon (gaya modern)
+        const headerCols = [
+            ['mdi-domain', 'Unit Kerja'],
+            ['mdi-calendar-blank-outline', 'Tanggal'],
+            ['mdi-clock-outline', 'Jam'],
+            ['mdi-microphone-outline', 'Perekam'],
+            ['mdi-map-marker-outline', 'Tempat'],
+            ['mdi-file-document-edit-outline', 'Transkrip'],
+            ['mdi-account-edit-outline', 'Editor'],
+            ['mdi-text-box-outline', 'Agenda'],
+            ['mdi-progress-check', 'Status'],
+        ];
+
+        const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+
+        const statusClass = {
+            'Belum Terlaksana': 'ht-status-belum',
+            'Perekaman': 'ht-status-perekaman',
+            'Transkripsi': 'ht-status-transkripsi',
+            'Risalah Sementara': 'ht-status-sementara',
+            'Risalah Validasi': 'ht-status-validasi',
+        };
+
         // Inisialisasi Handsontable
         hotInstance = new Handsontable(container, {
             data: [],
             rowHeaders: true,
-            colHeaders: ['UNIT KERJA', 'TANGGAL', 'JAM', 'PEREKAM', 'TEMPAT', 'TRANSKRIP', 'EDITOR', 'AGENDA', 'STATUS'],
+            rowHeaderWidth: 52,
+            colHeaders: (i) => headerCols[i] ? `<i class="mdi ${headerCols[i][0]}"></i>${headerCols[i][1]}` : '',
+            columnHeaderHeight: 46,
             stretchH: 'all',
             readOnly: true,
             wordWrap: false,
             autoRowSize: false,
-            rowHeights: 35,
+            rowHeights: 58,
             className: 'htMiddle',
             columns: [{
-                    data: 'unit_kerja'
+                    data: 'unit_kerja',
+                    width: 170,
+                    renderer: function(instance, td, row, col, prop, value, cellProperties) {
+                        Handsontable.renderers.TextRenderer.apply(this, arguments);
+                        if (value) {
+                            td.innerHTML = `<span class="ht-unit"><span class="ht-unit-name">${escapeHtml(value)}</span></span>`;
+                            td.title = value;
+                        }
+                        return td;
+                    }
                 },
                 {
                     data: 'tgl',
@@ -165,7 +211,14 @@
                     width: 80
                 },
                 {
-                    data: 'perekam_1'
+                    data: 'perekam_1',
+                    renderer: function(instance, td, row, col, prop, value, cellProperties) {
+                        const p2 = instance.getSourceDataAtRow(row)?.perekam_2;
+                        const teks = p2 ? `${value || '-'} & ${p2}` : value;
+                        Handsontable.renderers.TextRenderer.apply(this, [instance, td, row, col, prop, teks, cellProperties]);
+                        td.title = teks || '';
+                        return td;
+                    }
                 },
                 {
                     data: 'tempat'
@@ -178,7 +231,7 @@
                 },
                 {
                     data: 'agenda',
-                    width: 250,
+                    width: 220,
                     renderer: function(instance, td, row, col, prop, value, cellProperties) {
                         let cleanHTML = value ? String(value).replace(/<[^>]*>?/gm, '') : '';
                         Handsontable.renderers.TextRenderer.apply(this, [instance, td, row, col, prop, cleanHTML, cellProperties]);
@@ -190,7 +243,14 @@
                 {
                     data: 'status',
                     className: 'htCenter htMiddle',
-                    width: 120
+                    width: 140,
+                    renderer: function(instance, td, row, col, prop, value, cellProperties) {
+                        Handsontable.renderers.TextRenderer.apply(this, arguments);
+                        if (value) {
+                            td.innerHTML = `<span class="ht-status ${statusClass[value] || 'ht-status-belum'}">${escapeHtml(value)}</span>`;
+                        }
+                        return td;
+                    }
                 }
             ],
             width: '100%',

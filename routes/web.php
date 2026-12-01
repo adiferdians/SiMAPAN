@@ -10,6 +10,9 @@ use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\RuangRapatController;
 use App\Http\Controllers\UnitKerjaController;
 use App\Http\Controllers\ProfilController;
+use App\Http\Controllers\LampiranController;
+use App\Http\Controllers\TrashController;
+use App\Http\Controllers\NotifikasiController;
 
 /*
 |--------------------------------------------------------------------------
@@ -33,6 +36,14 @@ Route::get('/logout', [AuthController::class, 'logout']);
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [IndexController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/agenda', [IndexController::class, 'getAgenda'])->name('kalender.agenda');
+    Route::get('/dashboard/beban-kerja', [IndexController::class, 'bebanKerja'])->name('dashboard.beban');
+
+    Route::get('/notifikasi', [NotifikasiController::class, 'index']);
+    Route::post('/notifikasi/baca', [NotifikasiController::class, 'bacaSemua']);
+
+    Route::get('/sampah', [TrashController::class, 'index'])->name('sampah.index');
+    Route::post('/sampah/{tipe}/{id}/pulihkan', [TrashController::class, 'restore']);
+    Route::post('/sampah/{tipe}/{id}/hapus-permanen', [TrashController::class, 'forceDelete']);
 
     Route::get('/profil', [ProfilController::class, 'index'])->name('profile.index');
 
@@ -44,6 +55,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/viewAnggota/{id}', [AnggotaController::class, 'showAnggota']);
     Route::get('/editAnggota/{id}', [AnggotaController::class, 'editAnggota']);
     Route::post('deleteAnggota/{id}', [AnggotaController::class, 'destroyAnggota']);
+
+    Route::get('/anggota/{id}/cuti', [AnggotaController::class, 'cuti'])->whereNumber('id');
+    Route::post('/anggota/{id}/cuti', [AnggotaController::class, 'storeCuti'])->whereNumber('id');
+    Route::post('/cuti/{id}/hapus', [AnggotaController::class, 'destroyCuti'])->whereNumber('id');
+    Route::get('/anggota/tidak-tersedia', [AnggotaController::class, 'tidakTersedia']);
 
     Route::get('/ubahPassword', [AnggotaController::class, 'ubahPassword']);
     Route::post('/kirimPassword', [AnggotaController::class, 'kirimPassword']);
@@ -59,9 +75,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/deleteRisalah/{id}', [RisalahController::class, 'destroyRisalah']);
     Route::get('/exportRisalah', [RisalahController::class, 'export']);
     Route::post('/getExport', [RisalahController::class, 'exportExcel'])->name('risalah.export');
+    Route::post('/risalah/{id}/lampiran', [LampiranController::class, 'store'])->whereNumber('id');
+    Route::get('/risalah/lampiran/{id}/unduh', [LampiranController::class, 'download'])->whereNumber('id');
+    Route::post('/risalah/lampiran/{id}/hapus', [LampiranController::class, 'destroy'])->whereNumber('id');
 
     Route::get('/allData', [JadwalController::class, 'viewAllData']);
-    Route::get('/dataJadwal', [JadwalController::class, 'allData']);
     Route::get('/viewMasaSidang', [JadwalController::class, 'viewMS']);
     Route::post('/simpanMasaSidang', [JadwalController::class, 'send'])->name('masaSidang.simpan');
     Route::get('/getMasaSidangList', [JadwalController::class, 'getMasaSidangList']);

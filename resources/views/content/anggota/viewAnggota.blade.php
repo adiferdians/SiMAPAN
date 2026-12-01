@@ -1,66 +1,45 @@
-                  <div>
-                      <div class="col-md-6 grid-margin stretch-card">
-                          <div class="card">
-                              <div class="card-body">
-                                  <table class="table">
-                                      <tbody>
-                                          <tr>
-                                              <td class="txt-bold">Nama</td>
-                                              <td>{{$anggota[0]->nama}}</td>
-                                          </tr>
-                                          <tr>
-                                              <td class="txt-bold">NIP</td>
-                                              <td>{{$anggota[0]->nip}}</td>
-                                          </tr>
-                                          <tr>
-                                              <td class="txt-bold">Telepon</td>
-                                              <td>{{$anggota[0]->telepon}}</td>
-                                          </tr>
-                                          <tr>
-                                              <td class="txt-bold">Email</td>
-                                              <td>{{$anggota[0]->email}}</td>
-                                          </tr>
-                                          <tr>
-                                              <td class="txt-bold">Jenis Kelamin</td>
-                                              <td>{{$anggota[0]->jk}}</td>
-                                          </tr>
-                                      </tbody>
-                                  </table>
-                              </div>
-                          </div>
-                          <div class="card">
-                              <div class="card-body">
-                                  <table class="table">
-                                      <tbody>
-                                          <tr>
-                                              <td class="txt-bold">Pangkat</td>
-                                              <td>{{$anggota[0]->pangkat_golongan}}</td>
-                                          </tr>
-                                          <tr>
-                                              <td class="txt-bold">Jabatan</td>
-                                              <td>{{$anggota[0]->jabatan}}</td>
-                                          </tr>
-                                          <tr>
-                                              <td class="txt-bold">Status</td>
-                                              <td>{{$anggota[0]->status}}</td>
-                                          </tr>
-                                          <tr>
-                                              <td class="txt-bold">Role</td>
-                                              <td>{{$anggota[0]->role}}</td>
-                                          </tr>
-                                      </tbody>
-                                  </table>
-                              </div>
-                          </div>
-                      </div>
-                  </div>
-                  <div class="btn-modal">
-                      <button class="btn btn-secondary" id="cancle">Tutup</button>
-                  </div>
-                  </div>
+@php
+    $foto = $anggota->foto_profil ? asset('storage/profile/' . $anggota->foto_profil) : asset('assets/images/faces/user.png');
+    $aktif = strtolower((string) $anggota->status) === 'aktif';
+    $info = [
+        ['mdi-card-account-details-outline', 'NIP', $anggota->nip],
+        ['mdi-phone-outline', 'Telepon', $anggota->telepon],
+        ['mdi-email-outline', 'Email', $anggota->email],
+        ['mdi-gender-male-female', 'Jenis Kelamin', $anggota->jk],
+        ['mdi-medal-outline', 'Pangkat / Golongan', $anggota->pangkat_golongan],
+    ];
+@endphp
+<div class="anggota-detail">
+    <div class="ad-head">
+        <img class="ad-foto" src="{{ $foto }}" alt="Foto {{ $anggota->nama }}" onerror="this.src='{{ asset('assets/images/faces/user.png') }}'">
+        <div class="ad-identitas">
+            <h4>{{ $anggota->nama }}</h4>
+            <p>{{ $anggota->jabatan ?: '-' }}</p>
+            <div class="ad-badges">
+                <span class="ad-badge {{ $aktif ? 'ok' : 'off' }}"><i class="mdi mdi-circle-medium"></i>{{ ucfirst($anggota->status ?: '-') }}</span>
+                <span class="ad-badge role"><i class="mdi {{ $anggota->role === 'admin' ? 'mdi-shield-account-outline' : 'mdi-account-outline' }}"></i>{{ ucfirst($anggota->role ?: '-') }}</span>
+            </div>
+        </div>
+    </div>
 
-                  <script>
-                      $('#cancle').click(function() {
-                          $('#myModal').modal('hide');
-                      })
-                  </script>
+    <div class="ad-grid">
+        @foreach ($info as [$ikon, $label, $nilai])
+        <div class="ad-item @if ($label === 'Email') ad-wide @endif">
+            <span class="ad-ikon"><i class="mdi {{ $ikon }}"></i></span>
+            <div>
+                <small>{{ $label }}</small>
+                <strong title="{{ $nilai }}">{{ $nilai ?: '-' }}</strong>
+            </div>
+        </div>
+        @endforeach
+    </div>
+</div>
+<div class="btn-modal">
+    <button class="btn btn-secondary" id="cancle">Tutup</button>
+</div>
+
+<script>
+    $('#cancle').click(function() {
+        $('#myModal').modal('hide');
+    });
+</script>

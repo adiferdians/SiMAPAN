@@ -26,7 +26,7 @@ class AnggotaFactory extends Factory
             'pangkat_golongan' => $this->faker->text(5),
             'jabatan' => $this->faker->text(5),
             'email' => $this->faker->unique()->safeEmail(),
-            'password' => $this->faker->text(5),
+            'password' => \Illuminate\Support\Facades\Hash::make('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ];

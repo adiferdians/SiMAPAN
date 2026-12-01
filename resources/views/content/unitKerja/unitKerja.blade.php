@@ -38,22 +38,32 @@
                                      <th>
                                          <h5 class="th-text">Deskripsi</h5>
                                      </th>
+                                     <th class="text-end">Aksi</th>
                                  </tr>
                              </thead>
                              <tbody>
-                                 @foreach($unit as $item)
+                                 @forelse($unit as $item)
                                  <tr>
                                      <td class="font-weight-bold">{{ $unit->firstItem() + $loop->index }}</td>
                                      <td class="font-weight-bold">{{$item->nama}}</td>
                                      <td class="font-weight-bold">{{$item->deskripsi}}</td>
                                      @if (session('role') === 'admin')
                                      <td style="display: flex; justify-content: center;">
-                                         <button type="button" class="btn btn-action btn-outline-info" onclick="editRuangRapat({{$item->id}})"><i class="mdi mdi-pencil"></i></button>
-                                         <button type="button" class="btn btn-action btn-outline-danger" onclick="deleteAnggota({{$item->id}})"><i class="mdi mdi-delete-forever"></i></button>
+                                         <button type="button" class="btn btn-action btn-outline-info" onclick="editRuangRapat({{$item->id}})" title="Ubah" aria-label="Ubah"><i class="mdi mdi-pencil"></i></button>
+                                         <button type="button" class="btn btn-action btn-outline-danger" onclick="deleteAnggota({{$item->id}})" title="Hapus" aria-label="Hapus"><i class="mdi mdi-delete-forever"></i></button>
                                      </td>
                                      @endif
                                  </tr>
-                                 @endforeach
+                                 @empty
+                                 <tr class="table-empty-row">
+                                     <td colspan="4">
+                                         <div class="table-empty">
+                                             <i class="mdi mdi-database-off-outline"></i>
+                                             <p>Belum ada data unit kerja.</p>
+                                         </div>
+                                     </td>
+                                 </tr>
+                                 @endforelse
                              </tbody>
                          </table>
                          {{ $unit->links() }}

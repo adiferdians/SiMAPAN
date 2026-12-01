@@ -2,60 +2,60 @@
                       <div class="col-md-6 grid-margin stretch-card">
                           <div class="card">
                               <div class="card-body">
-                                  <input type="text" id="idAnggota" value="{{$anggota[0]->id}}" hidden>
+                                  <input type="text" id="idAnggota" value="{{$anggota->id}}" hidden>
                                   <div class="form-group">
                                       <label for="nama">Nama</label>
-                                      <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama" value="{{$anggota[0]->nama}}">
+                                      <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama" value="{{$anggota->nama}}">
                                   </div>
                                   <div class="form-group">
                                       <label for="nip">NIP</label>
-                                      <input type="email" class="form-control form-control-sm" id="nip" placeholder="NIP" value="{{$anggota[0]->nip}}">
+                                      <input type="email" class="form-control form-control-sm" id="nip" placeholder="NIP" value="{{$anggota->nip}}">
                                   </div>
                                   <div class="form-group">
-                                      <label for="Telepon">Telepon</label>
-                                      <input type="text" class="form-control form-control-sm" id="telepon" placeholder="Telepon" value="{{$anggota[0]->telepon}}">
+                                      <label for="telepon">Telepon</label>
+                                      <input type="text" class="form-control form-control-sm" id="telepon" placeholder="Telepon" value="{{$anggota->telepon}}">
                                   </div>
                                   <div class="form-group">
                                       <label for="email">Email</label>
-                                      <input type="email" class="form-control form-control-sm" id="email" placeholder="Email" value="{{$anggota[0]->email}}">
+                                      <input type="email" class="form-control form-control-sm" id="email" placeholder="Email" value="{{$anggota->email}}">
                                   </div>
                               </div>
                           </div>
                           <div class="card">
                               <div class="card-body">
                                   <div class="form-group">
-                                      <label for="Pangkat">Pangkat</label>
-                                      <input type="text" class="form-control form-control-sm" id="pangkat" placeholder="Pangkat" value="{{$anggota[0]->pangkat_golongan}}">
+                                      <label for="pangkat">Pangkat</label>
+                                      <input type="text" class="form-control form-control-sm" id="pangkat" placeholder="Pangkat" value="{{$anggota->pangkat_golongan}}">
                                   </div>
                                   <div class="form-group">
                                       <label for="jabatan">Jabatan</label>
-                                      <input type="text" class="form-control form-control-sm" id="jabatan" placeholder="Jabatan" value="{{$anggota[0]->jabatan}}">
+                                      <input type="text" class="form-control form-control-sm" id="jabatan" placeholder="Jabatan" value="{{$anggota->jabatan}}">
                                   </div>
                                   <div class="form-group" style="display: flex;">
                                       <div class="col-md-6 grid-margin separasi">
                                           <label for="status">Status</label>
                                           <select class="form-select" id="status">
-                                              <option value="aktif" {{$anggota[0]->status=="aktif" ? "selected" : ""}}>Aktif</option>
-                                              <option value="inactive" {{$anggota[0]->status=="inactive" ? "selected" : ""}}>Tidak Aktif</option>
+                                              <option value="aktif" {{$anggota->status=="aktif" ? "selected" : ""}}>Aktif</option>
+                                              <option value="inactive" {{$anggota->status=="inactive" ? "selected" : ""}}>Tidak Aktif</option>
                                           </select>
                                       </div>
                                       <div class="col-md-6 grid-margin separasi">
                                           <label for="role">Role</label>
                                           <select class="form-select" id="role">
-                                              <option value="admin" {{$anggota[0]->role=="admin" ? "selected" : ""}}>Admin</option>
-                                              <option value="anggota" {{$anggota[0]->role=="anggota" ? "selected" : ""}}>Anggota</option>
+                                              <option value="admin" {{$anggota->role=="admin" ? "selected" : ""}}>Admin</option>
+                                              <option value="anggota" {{$anggota->role=="anggota" ? "selected" : ""}}>Anggota</option>
                                           </select>
                                       </div>
                                   </div>
                                   <div style="display: flex;">
                                       <div class="form-group col-md-6 grid-margin separasi">
-                                          <input class="form-check-input" type="radio" name="flexRadioDefault" id="laki" value="L" {{$anggota[0]->jk=="L" ? "checked" : ""}}>
+                                          <input class="form-check-input" type="radio" name="flexRadioDefault" id="laki" value="L" {{$anggota->jk=="L" ? "checked" : ""}}>
                                           <label class="form-check-label" for="laki">
                                               Laki-Laki
                                           </label>
                                       </div>
                                       <div class="form-group col-md-6 grid-margin separasi">
-                                          <input class="form-check-input" type="radio" name="flexRadioDefault" id="perempuan" value="P" {{$anggota[0]->jk=="P" ? "checked" : ""}}>
+                                          <input class="form-check-input" type="radio" name="flexRadioDefault" id="perempuan" value="P" {{$anggota->jk=="P" ? "checked" : ""}}>
                                           <label class="form-check-label" for="perempuan">
                                               Perempuan
                                           </label>

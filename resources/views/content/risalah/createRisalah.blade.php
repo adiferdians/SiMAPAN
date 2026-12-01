@@ -145,7 +145,7 @@
         const rapat = $('#rapat').val();
         const agenda = quill.root.innerHTML;
 
-        axios.post('/storeRisalah', {
+        simpanRisalah('/storeRisalah', {
             unit_kerja, tgl, jam, tempat, perekam_1, perekam_2, transkrip, editor, rapat, agenda
         }).then((response) => {
             Swal.fire({
@@ -160,6 +160,7 @@
                 location.reload();
             });
         }).catch((err) => {
+            if (err?.dibatalkan) return;
             console.log(err);
             Swal.fire({
                 title: 'Error',

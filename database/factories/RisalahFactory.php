@@ -23,7 +23,7 @@ class RisalahFactory extends Factory
     {
         return [
             'unit_kerja' => UnitKerja::inRandomOrder()->value('nama'),
-            'tgl' => $this->faker->dateTimeBetween('2024-01-01', 'now'),
+            'tgl' => $this->faker->dateTimeBetween('2024-01-01', 'now')->format('Y-m-d'),
             'jam' => $this->faker->time('H:i'),
             'tempat' => RuangRapat::inRandomOrder()->value('nama'),
             'perekam_1' => Anggota::inRandomOrder()->value('nama'),
@@ -40,6 +40,7 @@ class RisalahFactory extends Factory
                 'Rakor'
             ]),
             'agenda' => $this->faker->paragraph,
+            'masa_sidang' => '-',
             'status' => $this->faker->randomElement(['Perekaman', 'Transkripsi', 'Risalah Sementara', 'Risalah Validasi', 'Belum Terlaksana']),
             'created_at' => now(),
             'updated_at' => now(),

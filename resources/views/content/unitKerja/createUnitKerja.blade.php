@@ -6,7 +6,7 @@
                                   <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama Unit Kerja">
                               </div>
                               <div class="form-group">
-                                  <label for="Pangkat">Deskripsi</label>
+                                  <label for="deskripsi">Deskripsi</label>
                                   <input type="text" class="form-control form-control-sm" id="deskripsi" placeholder="Deskripsi">
                               </div>
                           </div>
@@ -22,7 +22,7 @@
                           $('#myModal').modal('hide');
                       })
 
-                      form - control - sm $('#store').click(function() {
+                      $('#store').click(function() {
                           const nama = $('#nama').val();
                           const deskripsi = $('#deskripsi').val();
 

@@ -7,7 +7,7 @@
                                       <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama Ruangan">
                                   </div>
                                   <div class="form-group">
-                                      <label for="Pangkat">Lantai</label>
+                                      <label for="lantai">Lantai</label>
                                       <input type="text" class="form-control form-control-sm" id="lantai" placeholder="Lantai">
                                   </div>
                                   <div class="form-group">

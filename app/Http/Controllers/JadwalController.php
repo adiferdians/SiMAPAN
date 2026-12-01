@@ -16,11 +16,6 @@ class JadwalController extends Controller
         return view('content.dataTable.allData');
     }
 
-    public function allData()
-    {
-        $data = Risalah::orderByDesc('tgl')->get();
-        return response()->json($data);
-    }
 
     public function viewMS()
     {
@@ -83,30 +78,25 @@ class JadwalController extends Controller
             }
         }
 
-        // Eksekusi Update / Create ke Database
-        foreach ($data as $item) {
-            $id = (int) $item['id'];
-            $namaOtomatis = $romawi[$id] ?? "MS {$id}";
-            $startDate = $item['tanggal_mulai'] ?: null;
-            $endDate = $item['tanggal_selesai'] ?: null;
+        // Eksekusi Update / Create ke Database (satu transaksi: semua tersimpan atau tidak sama sekali)
+        DB::transaction(function () use ($data, $romawi) {
+            foreach ($data as $item) {
+                $id = (int) $item['id'];
+                $startDate = $item['tanggal_mulai'] ?? null ?: null;
+                $endDate = $item['tanggal_selesai'] ?? null ?: null;
+                $tahun = $startDate ? (int) Carbon::parse($startDate)->format('Y') : null;
 
-            $tahunSidang = null;
-            if ($startDate) {
-                $tahun = (int) Carbon::parse($startDate)->format('Y');
-                $tahunSidang = $tahun . '/' . ($tahun + 1);
+                MasaSidang::updateOrCreate(
+                    ['id' => $id],
+                    [
+                        'nama' => $romawi[$id] ?? "MS {$id}",
+                        'start_date' => $startDate,
+                        'end_date' => $endDate,
+                        'tahun_sidang' => $tahun ? $tahun . '/' . ($tahun + 1) : null,
+                    ]
+                );
             }
-
-            // updateOrCreate akan memperbarui data jika ID sudah ada, atau membuat baru jika belum ada
-            MasaSidang::updateOrCreate(
-                ['id' => $id],
-                [
-                    'nama' => $namaOtomatis,
-                    'start_date' => $startDate,
-                    'end_date' => $endDate,
-                    'tahun_sidang' => $tahunSidang,
-                ]
-            );
-        }
+        });
 
         return response()->json([
             'status' => 'success',
@@ -114,14 +104,18 @@ class JadwalController extends Controller
         ], 200);
     }
 
-    // Mengambil daftar tahun unik dari kolom tgl pada tabel jadwal
+    // Mengambil daftar tahun unik dari kolom tgl (format Y-m-d).
+    // SUBSTR dipakai agar portabel (MySQL/MariaDB/SQLite) dan cukup satu query ringan.
     public function getListTahun()
     {
-        $years = Risalah::select(DB::raw('YEAR(tgl) as tahun'))
+        $years = Risalah::query()
             ->whereNotNull('tgl')
-            ->distinct()
-            ->orderBy('tahun', 'desc')
-            ->pluck('tahun');
+            ->selectRaw('DISTINCT SUBSTR(tgl, 1, 4) AS tahun')
+            ->orderByDesc('tahun')
+            ->pluck('tahun')
+            ->map(fn ($tahun) => (int) $tahun)
+            ->filter()
+            ->values();
 
         return response()->json($years);
     }
@@ -131,10 +125,9 @@ class JadwalController extends Controller
         $list = MasaSidang::orderBy('id', 'asc')->get();
         $defaultActiveId = 1;
 
-        $latestJadwal = Risalah::orderBy('tgl', 'desc')->first();
+        $tglJadwal = Risalah::max('tgl');
 
-        if ($latestJadwal && $latestJadwal->tgl) {
-            $tglJadwal = $latestJadwal->tgl;
+        if ($tglJadwal) {
 
             foreach ($list as $ms) {
                 if ($ms->start_date) {

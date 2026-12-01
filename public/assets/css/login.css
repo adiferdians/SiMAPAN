@@ -1,5 +1,6 @@
+/* overflow:hidden pada '*' dihapus: memotong outline fokus, isi SweetAlert,
+   dan membuat halaman tidak bisa di-scroll di HP (form login terpotong). */
 * {
-    overflow: hidden;
     box-sizing: border-box;
     margin: 0;
     padding: 0;
@@ -10,6 +11,7 @@ body {
     display: flex;
     min-height: 100vh;
     background-color: #ffffff;
+    overflow-x: hidden;
 }
 
 .login-container {
@@ -62,6 +64,12 @@ body {
     border-radius: 6px;
     font-size: 1rem;
     outline: none;
+    transition: box-shadow 0.2s ease;
+}
+
+.form-group input[type="email"]:focus,
+.form-group input[type="password"]:focus {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45);
 }
 
 .checkbox-group {
@@ -87,7 +95,11 @@ body {
     font-weight: 600;
     cursor: pointer;
     margin-bottom: 15px;
-    transition: background-color 0.3s;
+    transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-submit:active:not(:disabled) {
+    transform: scale(0.98);
 }
 
 .btn-submit:hover {
@@ -150,8 +162,37 @@ body {
     }
     .login-right {
         order: -1; /* Pindahkan gambar ke atas saat di mobile */
+        min-height: 28vh; /* ilustrasi lebih pendek agar form langsung terlihat */
+    }
+
+    .login-right img {
+        max-height: 24vh;
+        width: auto;
     }
     .login-left {
         padding: 10% 8%;
+        flex: 1 0 auto; /* isi sisa tinggi layar, tanpa area putih di bawah */
     }
+}
+
+/* Animasi masuk halaman login */
+.login-left > * {
+    animation: loginFadeUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+
+.login-left > *:nth-child(2) { animation-delay: 0.05s; }
+.login-left > *:nth-child(3) { animation-delay: 0.1s; }
+
+.login-right img {
+    animation: loginFadeIn 0.7s ease backwards;
+}
+
+@keyframes loginFadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes loginFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }

@@ -4,75 +4,52 @@ namespace App\Http\Controllers;
 
 use App\Models\UnitKerja;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class UnitKerjaController extends Controller
 {
     public function index()
     {
-        $unit = UnitKerja::orderBy('id')->paginate(10);
-
         return view('content.unitKerja.unitKerja', [
-            'unit' => $unit
+            'unit' => UnitKerja::orderBy('id')->paginate(10),
         ]);
     }
 
     public function createUnitKerja()
     {
-        return view("content.unitKerja.createUnitKerja");
+        return view('content.unitKerja.createUnitKerja');
     }
 
     public function storeUnitKerja(Request $request)
     {
-
-        $validate = Validator::make($request->all(), [
-            'nama'   => 'required',
-            'deskripsi'   => 'required',
-        ]);
-
-        if ($validate->fails()) {
-            return response()->json([
-                'success' => false,
-                'error' => [
-                    'message' => 'Validasi gagal!!',
-                    'details' => $validate->errors()->all()
-                ]
-            ], 422);
+        if ($error = $this->validateJson($request->all(), [
+            'nama'      => 'required',
+            'deskripsi' => 'required',
+        ])) {
+            return $error;
         }
 
-        DB::beginTransaction();
+        $data = $request->only(['nama', 'deskripsi']);
+
         try {
-            $data = [
-                'nama' => $request->nama,
-                'deskripsi' => $request->deskripsi,
-                'created_at' => Carbon::now()->toDateTimeString(),
-                'updated_at' => Carbon::now()->toDateTimeString(),
-            ];
-
-            $request->id ? UnitKerja::where('id', $request->id)->update($data) : UnitKerja::insert($data);
-            DB::commit();
-
-            return response()->json(['success' => true, 'message' => 'Data berhasil diinputkan', 'data' => $data], 201);
-        } catch (\Exception $e) {
-            DB::rollback();
-
-            return response()->json(['success' => false, 'messages' => $e->getMessage()], 400);
+            $request->id
+                ? UnitKerja::findOrFail($request->id)->update($data)
+                : UnitKerja::create($data);
+        } catch (\Throwable $e) {
+            return $this->serverError($e);
         }
+
+        return $this->ok('Data berhasil diinputkan', $data, 201);
     }
 
     public function editUnitKerja($id)
     {
-        $unit = UnitKerja::where('id', $id)->get();
         return view('content.unitKerja.updateUnitKerja', [
-            'unit' => $unit
+            'unit' => UnitKerja::findOrFail($id),
         ]);
     }
 
     public function destroyUnitKerja($id)
     {
-        $data = new UnitKerja();
-        $data->where('id', $id)->delete();
+        return $this->deleteById(UnitKerja::class, $id);
     }
 }

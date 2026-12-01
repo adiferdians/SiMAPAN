@@ -7,9 +7,9 @@
     <title>Sign In - SIMAPAN</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <link rel="shortcut icon" href="assets/images/favicon.png" />
+    <link rel="shortcut icon" href="{{ asset('assets/images/favicon.png') }}" />
 
-    <link rel="stylesheet" href="assets/css/login.css">
+    <link rel="stylesheet" href="{{ asset('assets/css/login.css') }}?v={{ @filemtime(public_path('assets/css/login.css')) }}">
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -22,7 +22,7 @@
         <!-- Kolom Kiri -->
         <div class="login-left">
             <h1> SIMAPAN</h1>
-            <p class="welcome-text">Sistem Informasi Manajemen & Penjadwalan Risalah DPD RI</a></p>
+            <p class="welcome-text">Sistem Informasi Manajemen &amp; Penjadwalan Risalah DPD RI</p>
 
             <form id="loginForm">
                 <!-- Label diubah ke Email menyesuaikan script js sebelumnya -->
@@ -43,7 +43,7 @@
         <!-- Kolom Kanan -->
         <div class="login-right">
             <!-- Ganti src di bawah dengan path aset gambar ilustrasi Anda -->
-            <img src="assets/images/illustration2.jpg" alt="Login Illustration">
+            <img src="{{ asset('assets/images/illustration2.jpg') }}" alt="Login Illustration">
         </div>
     </div>
 
@@ -70,7 +70,7 @@
 
                 const $submitBtn = $('#submit');
                 const originalBtnText = $submitBtn.text();
-                $submitBtn.prop('disabled', true).text('Loging In...');
+                $submitBtn.prop('disabled', true).text('Memproses...');
 
                 axios.post('/auth', { email, password }, {
                     withCredentials: true,

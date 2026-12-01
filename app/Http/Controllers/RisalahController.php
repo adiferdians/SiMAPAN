@@ -2,197 +2,151 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Anggota;
-use App\Models\Risalah;
-use App\Models\UnitKerja;
-use App\Models\RuangRapat;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use App\Exports\RisalahExport;
+use App\Models\Anggota;
+use App\Models\MasaSidang;
+use App\Models\Risalah;
+use App\Models\CutiAnggota;
+use App\Models\RisalahStatusLog;
+use App\Models\RuangRapat;
+use App\Models\UnitKerja;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Maatwebsite\Excel\Facades\Excel;
 
 class RisalahController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
+    /** Kolom yang boleh dipakai untuk mengurutkan daftar risalah */
+    private const SORTABLE = ['tgl', 'jam', 'rapat', 'unit_kerja', 'status', 'perekam_1'];
+
     public function index(Request $request)
     {
-        // Mulai query dasar
-        $query = Risalah::query();
+        $sort = in_array($request->sort, self::SORTABLE, true) ? $request->sort : 'tgl';
+        $dir = $request->dir === 'asc' ? 'asc' : 'desc';
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('rapat', 'like', "%{$search}%")
+        $masaSidang = $request->filled('masa_sidang_id') ? MasaSidang::find($request->masa_sidang_id) : null;
+
+        $risalah = Risalah::query()
+            ->withCount('lampirans')
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $search = $request->search;
+                $query->where(fn ($q) => $q->where('rapat', 'like', "%{$search}%")
                     ->orWhere('perekam_1', 'like', "%{$search}%")
-                    ->orWhere('tgl', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        $risalah = $query->orderByDesc('tgl')
+                    ->orWhere('perekam_2', 'like', "%{$search}%")
+                    ->orWhere('tgl', 'like', "%{$search}%"));
+            })
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            ->when($request->filled('unit_kerja'), fn ($q) => $q->where('unit_kerja', $request->unit_kerja))
+            ->when($masaSidang && $masaSidang->start_date, function ($q) use ($masaSidang) {
+                $q->whereBetween('tgl', [$masaSidang->start_date, $masaSidang->end_date ?: Carbon::today()->toDateString()]);
+            })
+            ->when($request->filled('dari'), fn ($q) => $q->whereDate('tgl', '>=', $request->dari))
+            ->when($request->filled('sampai'), fn ($q) => $q->whereDate('tgl', '<=', $request->sampai))
+            ->orderBy($sort, $dir)
+            ->when($sort !== 'tgl', fn ($q) => $q->orderByDesc('tgl'))
+            ->orderBy('jam', $sort === 'tgl' ? $dir : 'asc')
             ->paginate(10)
             ->withQueryString();
 
         return view('content.risalah.risalah', [
-            'risalah' => $risalah
+            'risalah'        => $risalah,
+            'unitList'       => UnitKerja::orderBy('nama')->pluck('nama'),
+            'masaSidangList' => MasaSidang::whereNotNull('start_date')->orderBy('id')->get(['id', 'nama', 'tahun_sidang']),
+            'sort'           => $sort,
+            'dir'            => $dir,
         ]);
     }
 
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function createRisalah(Request $request)
+    public function createRisalah(Request $request, $date = null)
     {
-        $anggota = Anggota::where('status', 'aktif')
-            ->orderBy('nama')
-            ->get();
-        $unit = UnitKerja::orderBy('nama')->get();
-        $ruang = RuangRapat::orderBy('nama')->get();
-        $date = $request->tgl_agenda;
-        return view('content.risalah.createRisalah', [
-            'anggota' => $anggota,
-            'unit' => $unit,
-            'ruang' => $ruang,
-            'tanggal' => $date
+        return view('content.risalah.createRisalah', $this->formOptions() + [
+            'tanggal' => $request->tgl_agenda ?? $date,
         ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        $validate = Validator::make($request->all(), [
-            'unit_kerja'   => 'required',
-            'tgl'   => 'required',
-            'jam'   => 'required',
-            'tempat'   => 'required',
-            'perekam_1'   => 'required',
-            'rapat'   => 'required',
-            'agenda'   => 'required',
+        if ($error = $this->validateJson($request->all(), [
+            'unit_kerja' => 'required',
+            'tgl'        => 'required|date',
+            'jam'        => 'required',
+            'tempat'     => 'required',
+            'perekam_1'  => 'required',
+            'rapat'      => 'required',
+            'agenda'     => 'required',
+        ])) {
+            return $error;
+        }
+
+        $data = $request->only([
+            'unit_kerja', 'tgl', 'jam', 'tempat', 'perekam_1', 'perekam_2',
+            'transkrip', 'editor', 'rapat', 'agenda',
         ]);
+        $data['status'] = $request->status ?: Risalah::STATUS_BELUM;
+        $data['masa_sidang'] = MasaSidang::namaUntukTanggal($request->tgl);
 
-        if ($validate->fails()) {
-            return response()->json([
-                'success' => false,
-                'error' => [
-                    'message' => 'Validation Vailed!!',
-                    'details' => $validate->errors()->all()
-                ]
-            ], 422);
+        // Cek bentrok jadwal (perekam / ruang / cuti). Bisa diabaikan bila user sudah konfirmasi.
+        if (! $request->boolean('abaikan_bentrok')) {
+            $bentrok = $this->cekBentrok($data, $request->id ? (int) $request->id : null);
+            if ($bentrok) {
+                return response()->json([
+                    'success'  => false,
+                    'bentrok'  => true,
+                    'message'  => 'Ditemukan potensi bentrok jadwal.',
+                    'messages' => implode(' ', $bentrok),
+                    'details'  => $bentrok,
+                ], 409);
+            }
         }
-        DB::beginTransaction();
+
         try {
-            $data = [
-                'unit_kerja' => $request->unit_kerja,
-                'tgl' => $request->tgl,
-                'jam' => $request->jam,
-                'tempat' => $request->tempat,
-                'perekam_1' => $request->perekam_1,
-                'perekam_2' => $request->perekam_2,
-                'transkrip' => $request->transkrip,
-                'editor' => $request->editor,
-                'rapat' => $request->rapat,
-                'agenda' => $request->agenda,
-                'status' => $request->status ? $request->status : "Belum Terlaksana",
-                'created_at' => Carbon::now()->toDateTimeString(),
-                'updated_at' => Carbon::now()->toDateTimeString(),
-            ];
-
-            $request->id ? Risalah::where('id', $request->id)->update($data) : Risalah::insert($data);
-            DB::commit();
-
-            return response()->json(['success' => true, 'message' => 'Data berhasil diinputkan', 'data' => $data], 201);
-        } catch (\Exception $e) {
-            DB::rollback();
-
-            return response()->json(['success' => false, 'messages' => $e->getMessage()], 400);
+            if ($request->id) {
+                $risalah = Risalah::findOrFail($request->id);
+                $statusLama = $risalah->status;
+                $risalah->update($data);
+                RisalahStatusLog::catat($risalah, $statusLama, $risalah->status);
+            } else {
+                $risalah = Risalah::create($data);
+                RisalahStatusLog::catat($risalah, null, $risalah->status);
+            }
+        } catch (\Throwable $e) {
+            return $this->serverError($e);
         }
+
+        return $this->ok('Data berhasil diinputkan', $data, 201);
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function showRisalah($id)
     {
-        $risalah = Risalah::where('id', $id)->get();
-
         return view('content.risalah.viewRisalah', [
-            'risalah' => $risalah
+            'risalah' => Risalah::with(['statusLogs', 'lampirans'])->findOrFail($id),
         ]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function editRisalah($id)
     {
-        $anggota = Anggota::where('status', 'aktif')
-            ->orderBy('nama')
-            ->get();
-        $risalah = Risalah::where('id', $id)->get();
-        $unit = UnitKerja::orderBy('nama')->get();
-        $ruang = RuangRapat::orderBy('nama')->get();
-        return view('content.risalah.editRisalah', [
-            'anggota' => $anggota,
-            'risalah' => $risalah,
-            'unit' => $unit,
-            'ruang' => $ruang,
+        return view('content.risalah.editRisalah', $this->formOptions() + [
+            'risalah' => Risalah::findOrFail($id),
         ]);
     }
 
-    /**
-     * Update the specified status in storage.
-     */
     public function changeStatus(Request $request, $id)
     {
-        $validate = Validator::make($request->all(), [
-            'status'   => 'required'
-        ]);
-
-        if ($validate->fails()) {
-            return response()->json([
-                'success' => false,
-                'error' => [
-                    'message' => 'Validation Vailed!!',
-                    'details' => $validate->errors()->all()
-                ]
-            ], 422);
+        if ($error = $this->validateJson($request->all(), ['status' => 'required'])) {
+            return $error;
         }
 
-        DB::beginTransaction();
-        try {
-            $data = [
-                'status' => $request->status,
-                'updated_at' => Carbon::now()->toDateTimeString(),
-            ];
+        $risalah = Risalah::findOrFail($id);
+        $statusLama = $risalah->status;
+        $risalah->update(['status' => $request->status]);
+        RisalahStatusLog::catat($risalah, $statusLama, $risalah->status);
 
-            Risalah::where('id', $id)->update($data);
-            DB::commit();
-
-            return response()->json(['success' => true, 'message' => 'Status berhasil diubah', 'data' => $data], 201);
-        } catch (\Exception $e) {
-            DB::rollback();
-
-            return response()->json(['success' => false, 'messages' => $e->getMessage()], 400);
-        }
+        return $this->ok('Status berhasil diubah', ['status' => $risalah->status], 201);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroyRisalah($id)
     {
-        $data = new Risalah();
-        $data->where('id', $id)->delete();
+        return $this->deleteById(Risalah::class, $id);
     }
 
     public function export()
@@ -207,11 +161,75 @@ class RisalahController extends Controller
             'end'   => 'required|date|after_or_equal:start',
         ]);
 
-        $startDate = $request->start;
-        $endDate = $request->end;
+        $fileName = "risalah_{$request->start}_sampai_{$request->end}.xlsx";
 
-        $fileName = 'risalah_' . $startDate . '_sampai_' . $endDate . '.xlsx';
+        return Excel::download(new RisalahExport($request->start, $request->end), $fileName);
+    }
 
-        return Excel::download(new RisalahExport($startDate, $endDate), $fileName);
+    /** Jarak waktu (menit) yang dianggap bentrok pada tanggal yang sama */
+    public const JEDA_BENTROK_MENIT = 120;
+
+    /**
+     * Cari potensi bentrok untuk jadwal baru/ubahan:
+     * - ruang yang sama dipakai di waktu berdekatan,
+     * - perekam yang sama bertugas di waktu berdekatan,
+     * - petugas yang sedang cuti pada tanggal tersebut.
+     *
+     * @return string[] daftar pesan (kosong bila aman)
+     */
+    private function cekBentrok(array $data, ?int $abaikanId = null): array
+    {
+        $pesan = [];
+        $tgl = Carbon::parse($data['tgl'])->toDateString();
+        $menit = fn ($jam) => preg_match('/^(\d{1,2}):(\d{2})/', (string) $jam, $m) ? ((int) $m[1]) * 60 + (int) $m[2] : null;
+        $jamBaru = $menit($data['jam'] ?? null);
+
+        $perekamBaru = collect([$data['perekam_1'] ?? null, $data['perekam_2'] ?? null])
+            ->map(fn ($n) => mb_strtolower(trim((string) $n)))->filter()->values();
+        $tempatBaru = mb_strtolower(trim((string) ($data['tempat'] ?? '')));
+
+        $lain = Risalah::whereDate('tgl', $tgl)
+            ->when($abaikanId, fn ($q) => $q->whereKeyNot($abaikanId))
+            ->get(['id', 'rapat', 'jam', 'tempat', 'perekam_1', 'perekam_2']);
+
+        foreach ($lain as $r) {
+            $jamLain = $menit($r->jam);
+            if ($jamBaru === null || $jamLain === null || abs($jamBaru - $jamLain) >= self::JEDA_BENTROK_MENIT) {
+                continue;
+            }
+
+            if ($tempatBaru !== '' && mb_strtolower(trim((string) $r->tempat)) === $tempatBaru) {
+                $pesan[] = "Ruang {$r->tempat} sudah dipakai untuk \"{$r->rapat}\" pukul {$r->jam}.";
+            }
+
+            $sama = collect([$r->perekam_1, $r->perekam_2])
+                ->filter()
+                ->filter(fn ($n) => $perekamBaru->contains(mb_strtolower(trim($n))));
+            foreach ($sama as $nama) {
+                $pesan[] = "{$nama} sudah bertugas merekam \"{$r->rapat}\" pukul {$r->jam}.";
+            }
+        }
+
+        $petugas = collect(Risalah::KOLOM_PETUGAS)->map(fn ($k) => trim((string) ($data[$k] ?? '')))->filter()->unique();
+        $cuti = collect(CutiAnggota::namaCutiPada($tgl))->map(fn ($n) => mb_strtolower($n));
+        foreach ($petugas as $nama) {
+            if ($cuti->contains(mb_strtolower($nama))) {
+                $pesan[] = "{$nama} sedang cuti pada tanggal tersebut.";
+            }
+        }
+
+        return array_values(array_unique($pesan));
+    }
+
+    /**
+     * Data dropdown untuk form create/edit risalah.
+     */
+    private function formOptions(): array
+    {
+        return [
+            'anggota' => Anggota::where('status', 'aktif')->orderBy('nama')->get(['id', 'nama']),
+            'unit'    => UnitKerja::orderBy('nama')->get(['id', 'nama']),
+            'ruang'   => RuangRapat::orderBy('nama')->get(['id', 'nama']),
+        ];
     }
 }
