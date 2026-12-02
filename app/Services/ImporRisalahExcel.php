@@ -79,7 +79,7 @@ class ImporRisalahExcel
      */
     public function baca(string $path): array
     {
-        $sheet = IOFactory::load($path)->getSheet(0);
+        $sheet = self::muatTanpaPeringatanBasedir($path)->getSheet(0);
         self::isiSelGabung($sheet);
         $data = $sheet->toArray(null, true, false, false);
         $kolom = $this->petakanJudul($data[0] ?? []);
@@ -152,6 +152,30 @@ class ImporRisalahExcel
         });
 
         return ['dibuat' => $dibuat, 'duplikat' => $duplikat, 'unit_baru' => array_keys($this->unitBaru), 'ruang_teks' => array_keys($this->ruangTeks)];
+    }
+
+    /**
+     * File .xlsx dari Google Sheets/WPS memakai path absolut di dalam zip (mis. /xl/worksheets/sheet1.xml).
+     * PhpSpreadsheet mengecek path itu dengan file_exists(); di server dengan open_basedir (aaPanel)
+     * muncul peringatan yang oleh Laravel diubah jadi exception. Peringatan itu tidak berbahaya
+     * (file_exists tetap false, file dibaca dari zip), jadi hanya peringatan open_basedir yang diabaikan.
+     */
+    private static function muatTanpaPeringatanBasedir(string $path): \PhpOffice\PhpSpreadsheet\Spreadsheet
+    {
+        $sebelumnya = null;
+        $sebelumnya = set_error_handler(function (int $no, string $pesan, string $file = '', int $baris = 0) use (&$sebelumnya) {
+            if (str_contains($pesan, 'open_basedir restriction in effect')) {
+                return true;
+            }
+
+            return $sebelumnya ? $sebelumnya($no, $pesan, $file, $baris) : false;
+        });
+
+        try {
+            return IOFactory::load($path);
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /** Jadwal yang sama (tanggal + jam + unit + agenda) sudah ada, termasuk yang di tempat sampah */
