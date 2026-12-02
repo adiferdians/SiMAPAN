@@ -88,7 +88,9 @@ class KeamananAkunTest extends TestCase
     public function test_profil_role_status_hanya_baca_dan_sidebar_langsung_terbaru(): void
     {
         $this->actingAs($this->budi)->get('/profil')->assertOk()
-            ->assertSee('id="role" disabled', false)->assertSee('id="status" disabled', false);
+            ->assertSee('name="role_lihat" value="admin" disabled', false)
+            ->assertSee('name="status_lihat" value="nonaktif" disabled', false)
+            ->assertDontSee('name="role" ', false)->assertDontSee('name="status" ', false);
 
         // Login lalu ubah profil: sidebar langsung menampilkan nama & jabatan baru tanpa login ulang
         $this->postJson('/auth', ['email' => 'budi@dpd.go.id', 'password' => 'rahasia123'])->assertOk();

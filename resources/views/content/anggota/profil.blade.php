@@ -1,6 +1,14 @@
 @extends('layout.master')
 @section('title', 'Profil')
 @section('content')
+@php
+    $fotoCadangan = asset('assets/images/faces/user.png');
+    $foto = $user->foto_profil ? asset('storage/profile/' . $user->foto_profil) : $fotoCadangan;
+    [$stTeks, $stKelas, $stKet] = $user->penandaStatus();
+    $pangkatList = ['Pengatur Muda (II/a)', 'Pengatur Muda Tingkat I (II/b)', 'Pengatur (II/c)', 'Pengatur Tingkat I (II/d)',
+        'Penata Muda (III/a)', 'Penata Muda Tingkat I (III/b)', 'Penata (III/c)', 'Penata Tingkat I (III/d)',
+        'Pembina (IV/a)', 'Pembina Tingkat I (IV/b)', 'Pembina Utama Muda (IV/c)'];
+@endphp
 
 <div class="content-wrapper form-page">
     <div class="row">
@@ -15,84 +23,167 @@
             </div>
         </div>
     </div>
-    <div class="row">
-        <div class="col-md-6 grid-margin stretch-card">
-            <div class="card">
-                <div class="card-body">
-                    <input type="text" id="idAnggota" value="{{ $user->id }}" hidden>
 
-                    <div class="form-group">
-                        <label for="pProfil" class="form-label">Upload Foto Profil</label>
-                        {{-- Dibatasi hanya file gambar pada dialog picker --}}
-                        <input class="form-control" id="pProfil" type="file" accept="image/png, image/jpeg, image/jpg, image/webp">
-                        <small class="text-muted">*Format yang diizinkan: JPG, JPEG, PNG, WEBP (Maks 2MB)</small>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="nama">Nama</label>
-                        <input type="text" class="form-control form-control-sm" id="nama" placeholder="Nama" value="{{ $user->nama }}">
-                    </div>
-                    <div class="form-group">
-                        <label for="nip">NIP</label>
-                        <input type="text" class="form-control form-control-sm" id="nip" placeholder="NIP" value="{{ $user->nip }}">
-                    </div>
-                    <div class="form-group">
-                        <label for="telepon">Telepon</label>
-                        <input type="text" class="form-control form-control-sm" id="telepon" placeholder="Telepon" value="{{ $user->telepon }}">
-                    </div>
-                    <div class="form-group">
-                        <label for="email">Email</label>
-                        <input type="email" class="form-control form-control-sm" id="email" placeholder="Email" value="{{ $user->email }}">
-                    </div>
-                </div>
+    <div class="agp-wrap" id="formProfil" data-id="{{ $user->id }}">
+        {{-- Kartu ringkas akun + foto --}}
+        <aside class="agp-kartu">
+            <div class="agp-sampul"></div>
+            <div class="agp-foto" id="agpFoto" tabindex="0" role="button" aria-label="Ganti foto profil">
+                <img src="{{ $foto }}" alt="Foto {{ $user->nama }}" id="agpGambar" data-asli="{{ $foto }}" onerror="this.src='{{ $fotoCadangan }}'">
+                <span class="agp-kamera"><i class="mdi mdi-camera-outline"></i></span>
             </div>
-            <div class="card">
-                <div class="card-body">
-                    <div class="form-group">
-                        <label for="pangkat">Pangkat</label>
-                        <input type="text" class="form-control form-control-sm" id="pangkat" placeholder="Pangkat" value="{{ $user->pangkat_golongan }}">
-                    </div>
-                    <div class="form-group">
-                        <label for="jabatan">Jabatan</label>
-                        <input type="text" class="form-control form-control-sm" id="jabatan" placeholder="Jabatan" value="{{ $user->jabatan }}">
-                    </div>
-                    <div class="form-group" style="display: flex;">
-                        <div class="col-md-6 grid-margin separasi">
-                            <label for="status">Status</label>
-                            <select class="form-select" id="status" disabled title="Hanya bisa diubah admin lewat menu Anggota">
-                                <option value="aktif" {{ $user->status == "aktif" ? "selected" : "" }}>Aktif</option>
-                                <option value="nonaktif" {{ $user->status == "nonaktif" ? "selected" : "" }}>Nonaktif</option>
-                            </select>
+            <input type="file" id="pProfil" accept="image/png, image/jpeg, image/jpg, image/webp" hidden>
+
+            <h4 class="agp-nama" id="agpNama">{{ $user->nama }}</h4>
+            <p class="agp-jabatan" id="agpJabatan">{{ $user->jabatan ?: '—' }}</p>
+
+            <div class="agp-lencana">
+                <span class="agp-badge peran {{ $user->isAdmin() ? 'admin' : '' }}">
+                    <i class="mdi {{ $user->isAdmin() ? 'mdi-shield-crown-outline' : 'mdi-account-outline' }}"></i>{{ $user->isAdmin() ? 'Admin' : 'Anggota' }}
+                </span>
+                <span class="agp-badge st-{{ $stKelas }}" @if ($stKet) title="{{ $stKet }}" @endif>
+                    <i class="mdi {{ ['ok' => 'mdi-check-circle-outline', 'cuti' => 'mdi-beach', 'off' => 'mdi-account-off-outline'][$stKelas] }}"></i>{{ $stTeks }}
+                </span>
+            </div>
+            @if ($stKelas === 'cuti')
+            <p class="agp-cuti-ket"><i class="mdi mdi-calendar-clock-outline"></i> Cuti {{ $stKet }}</p>
+            @elseif ($cutiBerikut)
+            <p class="agp-cuti-ket nanti"><i class="mdi mdi-calendar-arrow-right"></i> Cuti berikutnya {{ $cutiBerikut->mulai->locale('id')->isoFormat('D MMM YYYY') }}</p>
+            @endif
+
+            <div class="agp-unggah" id="agpUnggah">
+                <i class="mdi mdi-image-plus"></i>
+                <div>
+                    <strong id="agpUnggahJudul">Ganti foto profil</strong>
+                    <small id="agpUnggahKet">Klik atau seret gambar ke sini · JPG, PNG, WEBP · maks 2 MB</small>
+                </div>
+                <button type="button" class="agp-batal-foto" id="agpBatalFoto" title="Batalkan foto baru" hidden><i class="mdi mdi-close"></i></button>
+            </div>
+
+            <div class="agp-aksi">
+                <a href="javascript:void(0)" id="agpCuti"><i class="mdi mdi-calendar-remove-outline"></i><span>Jadwal cuti saya</span><i class="mdi mdi-chevron-right"></i></a>
+                <a href="/ubahPassword"><i class="mdi mdi-lock-reset"></i><span>Ubah password</span><i class="mdi mdi-chevron-right"></i></a>
+            </div>
+            <p class="agp-meta">Bergabung {{ $user->created_at?->locale('id')->isoFormat('D MMM YYYY') ?? '—' }} · diperbarui {{ $user->updated_at?->locale('id')->diffForHumans() ?? '—' }}</p>
+        </aside>
+
+        {{-- Form data diri --}}
+        <div class="agf-form agp-form">
+            <div class="agf-grid">
+                <section class="agf-sec">
+                    <header>
+                        <span class="agf-ikon identitas"><i class="mdi mdi-card-account-details-outline"></i></span>
+                        <div><h6>Identitas</h6><small>Nama lengkap & nomor induk pegawai</small></div>
+                    </header>
+
+                    <div class="agf-field">
+                        <label for="nama">Nama lengkap <b>*</b></label>
+                        <div class="agf-input">
+                            <i class="mdi mdi-account-outline"></i>
+                            <input type="text" id="nama" placeholder="mis. Adi Ferdian, S.Kom." value="{{ $user->nama }}" autocomplete="off" required>
                         </div>
-                        <div class="col-md-6 grid-margin separasi">
-                            <label for="role">Role</label>
-                            <select class="form-select" id="role" disabled title="Hanya bisa diubah admin lewat menu Anggota">
-                                <option value="admin" {{ $user->role == "admin" ? "selected" : "" }}>Admin</option>
-                                <option value="anggota" {{ $user->role == "anggota" ? "selected" : "" }}>Anggota</option>
-                            </select>
+                    </div>
+
+                    <div class="agf-field">
+                        <label for="nip">NIP <b>*</b> <span class="agf-hitung" id="nipHitung"></span></label>
+                        <div class="agf-input">
+                            <i class="mdi mdi-numeric"></i>
+                            <input type="text" id="nip" placeholder="18 digit" value="{{ $user->nip }}" inputmode="numeric" maxlength="18" autocomplete="off" required>
+                        </div>
+                        <small class="agf-bantu" id="nipBantu">Angka saja, tanpa spasi.</small>
+                    </div>
+
+                    <div class="agf-field">
+                        <label>Jenis kelamin <b>*</b></label>
+                        <div class="agf-seg" role="radiogroup">
+                            <label class="agf-opsi">
+                                <input type="radio" name="flexRadioDefault" id="laki" value="L" @checked($user->jk === 'L')>
+                                <span><i class="mdi mdi-gender-male"></i>Laki-laki</span>
+                            </label>
+                            <label class="agf-opsi">
+                                <input type="radio" name="flexRadioDefault" id="perempuan" value="P" @checked($user->jk === 'P')>
+                                <span><i class="mdi mdi-gender-female"></i>Perempuan</span>
+                            </label>
                         </div>
                     </div>
-                    <div>
-                        <div class="form-group">
-                            <label for="jk">Jenis Kelamin</label><br>
-                            <div style="display: flex;" id="jk">
-                                <div class="form-group col-md-6 grid-margin separasi">
-                                    <input class="form-check-input" type="radio" name="flexRadioDefault" id="laki" value="L" {{ $user->jk == "L" ? "checked" : "" }}>
-                                    <label class="form-check-label" for="laki">Laki-Laki</label>
-                                </div>
-                                <div class="form-group col-md-6 grid-margin separasi">
-                                    <input class="form-check-input" type="radio" name="flexRadioDefault" id="perempuan" value="P" {{ $user->jk == "P" ? "checked" : "" }}>
-                                    <label class="form-check-label" for="perempuan">Perempuan</label>
-                                </div>
+                </section>
+
+                <section class="agf-sec">
+                    <header>
+                        <span class="agf-ikon kontak"><i class="mdi mdi-card-text-outline"></i></span>
+                        <div><h6>Kontak & Kepegawaian</h6><small>Dipakai untuk login & pemberitahuan</small></div>
+                    </header>
+
+                    <div class="agf-field">
+                        <label for="email">Email <b>*</b></label>
+                        <div class="agf-input">
+                            <i class="mdi mdi-email-outline"></i>
+                            <input type="email" id="email" placeholder="nama@dpd.go.id" value="{{ $user->email }}" autocomplete="off" required>
+                        </div>
+                        <small class="agf-bantu">Dipakai sebagai username login. Setelah diubah, login berikutnya memakai email baru.</small>
+                    </div>
+
+                    <div class="agf-field">
+                        <label for="telepon">Telepon / WhatsApp <b>*</b></label>
+                        <div class="agf-input">
+                            <i class="mdi mdi-phone-outline"></i>
+                            <input type="tel" id="telepon" placeholder="mis. 081234567890" value="{{ $user->telepon }}" inputmode="tel" autocomplete="off" required>
+                        </div>
+                    </div>
+
+                    <div class="agf-baris">
+                        <div class="agf-field">
+                            <label for="pangkat">Pangkat / golongan <b>*</b></label>
+                            <div class="agf-input">
+                                <i class="mdi mdi-chevron-triple-up"></i>
+                                <input type="text" id="pangkat" list="daftarPangkat" placeholder="mis. Penata Muda (III/a)" value="{{ $user->pangkat_golongan }}" autocomplete="off" required>
+                            </div>
+                        </div>
+                        <div class="agf-field">
+                            <label for="jabatan">Jabatan <b>*</b></label>
+                            <div class="agf-input">
+                                <i class="mdi mdi-briefcase-outline"></i>
+                                <input type="text" id="jabatan" placeholder="mis. Pranata Komputer Ahli Pertama" value="{{ $user->jabatan }}" autocomplete="off" required>
                             </div>
                         </div>
                     </div>
-                </div>
+                    <datalist id="daftarPangkat">
+                        @foreach ($pangkatList as $p)
+                        <option value="{{ $p }}">
+                        @endforeach
+                    </datalist>
+                </section>
+
+                <section class="agf-sec agf-lebar">
+                    <header>
+                        <span class="agf-ikon akses"><i class="mdi mdi-shield-account-outline"></i></span>
+                        <div><h6>Akses Aplikasi</h6><small>Hanya dapat diubah admin lewat menu Anggota</small></div>
+                    </header>
+                    <div class="agf-baris">
+                        <div class="agf-field">
+                            <label>Status</label>
+                            <div class="agf-seg">
+                                <label class="agf-opsi"><input type="radio" name="status_lihat" value="aktif" disabled @checked(!$user->isNonaktif())><span><i class="mdi mdi-check-circle-outline"></i>Aktif</span></label>
+                                <label class="agf-opsi off"><input type="radio" name="status_lihat" value="nonaktif" disabled @checked($user->isNonaktif())><span><i class="mdi mdi-account-off-outline"></i>Nonaktif</span></label>
+                            </div>
+                            <small class="agf-bantu">Cuti dicatat lewat <a href="javascript:void(0)" class="agp-link-cuti">Jadwal cuti saya</a>.</small>
+                        </div>
+                        <div class="agf-field">
+                            <label>Role</label>
+                            <div class="agf-seg">
+                                <label class="agf-opsi"><input type="radio" name="role_lihat" value="anggota" disabled @checked(!$user->isAdmin())><span><i class="mdi mdi-account-outline"></i>Anggota</span></label>
+                                <label class="agf-opsi"><input type="radio" name="role_lihat" value="admin" disabled @checked($user->isAdmin())><span><i class="mdi mdi-shield-crown-outline"></i>Admin</span></label>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
-        </div>
-        <div class="btn-modal">
-            <button type="submit" id="store" class="btn btn-primary me-2">Update</button>
-            <button class="btn btn-secondary" id="cancle">Batal</button>
+
+            <div class="btn-modal agp-tombol">
+                <span class="agp-ubah" id="agpUbah" hidden><i class="mdi mdi-circle-medium"></i>Ada perubahan belum disimpan</span>
+                <button type="button" class="btn agf-btn-batal" id="cancle" disabled><i class="mdi mdi-restore"></i> Kembalikan</button>
+                <button type="button" id="store" class="btn agf-btn-simpan" disabled><i class="mdi mdi-content-save-outline"></i> Simpan Perubahan</button>
+            </div>
         </div>
     </div>
 </div>
@@ -100,82 +191,138 @@
 
 @push('scripts')
 <script>
-    $('#store').click(function() {
-        const id = $('#idAnggota').val();
-        const fileInput = $('#pProfil')[0].files[0];
+(function() {
+    const $f = $('#formProfil'), id = $f.data('id');
+    const wajib = { nama: 'Nama', nip: 'NIP', email: 'Email', telepon: 'Telepon', pangkat: 'Pangkat', jabatan: 'Jabatan' };
+    const TIPE = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'], MAKS = 2 * 1024 * 1024;
+    const $img = $('#agpGambar'), fotoAsli = $img.data('asli');
+    let fotoBaru = null, urlPratinjau = null;
 
-        // Validasi Sisi Client jika user memilih file
-        if (fileInput) {
-            const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-            const maxSize = 2 * 1024 * 1024; // 2 MB
+    const ambil = () => ({
+        nama: $('#nama').val().trim(), nip: $('#nip').val().trim(), telepon: $('#telepon').val().trim(),
+        email: $('#email').val().trim(), pangkat: $('#pangkat').val().trim(), jabatan: $('#jabatan').val().trim(),
+        jk: $('input[name="flexRadioDefault"]:checked').val() || '',
+    });
+    const awal = JSON.stringify(ambil());
+    const nilaiAwal = ambil();
 
-            if (!allowedTypes.includes(fileInput.type)) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Format File Salah',
-                    text: 'Hanya file gambar (JPG, JPEG, PNG, WEBP) yang diperbolehkan!'
-                });
-                return;
-            }
+    // Penanda ada perubahan + aktif/nonaktif tombol
+    const cekUbah = () => {
+        const ubah = fotoBaru !== null || JSON.stringify(ambil()) !== awal;
+        $('#agpUbah').prop('hidden', !ubah);
+        $('#store, #cancle').prop('disabled', !ubah);
+        $('#agpNama').text($('#nama').val().trim() || '—');
+        $('#agpJabatan').text($('#jabatan').val().trim() || '—');
+    };
 
-            if (fileInput.size > maxSize) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Ukuran Terlalu Besar',
-                    text: 'Ukuran foto maksimal 2MB!'
-                });
-                return;
-            }
+    // NIP: hanya angka + penghitung digit
+    const cekNip = () => {
+        const v = $('#nip').val().replace(/\D/g, '');
+        $('#nip').val(v);
+        $('#nipHitung').text(v ? `${v.length}/18` : '').toggleClass('pas', v.length === 18);
+        $('#nipBantu').text(v && v.length !== 18 ? 'NIP PNS umumnya 18 digit.' : 'Angka saja, tanpa spasi.')
+            .toggleClass('peringatan', !!v && v.length !== 18);
+    };
+    $('#nip').on('input', cekNip); cekNip();
+    $('#telepon').on('input', function() { this.value = this.value.replace(/[^\d+\- ]/g, ''); });
+    $f.on('input change', '.agp-form input', function() { $(this).closest('.agf-field').removeClass('salah'); cekUbah(); });
+
+    // ---- Foto profil: klik avatar / area unggah, atau seret-lepas ----
+    const setFoto = (file) => {
+        if (!file) return;
+        if (!TIPE.includes(file.type)) {
+            return Swal.fire({ icon: 'error', title: 'Format tidak didukung', text: 'Gunakan gambar JPG, JPEG, PNG, atau WEBP.' });
         }
-
-        // Gunakan FormData untuk menangani Upload File
-        let formData = new FormData();
-        formData.append('id', id);
-        formData.append('nama', $('#nama').val());
-        formData.append('nip', $('#nip').val());
-        formData.append('telepon', $('#telepon').val());
-        formData.append('email', $('#email').val());
-        formData.append('jk', $('input[name="flexRadioDefault"]:checked').val());
-        formData.append('jabatan', $('#jabatan').val());
-        formData.append('pangkat', $('#pangkat').val());
-
-        // Lampirkan file jika ada yang diupload
-        if (fileInput) {
-            formData.append('foto_profil', fileInput);
+        if (file.size > MAKS) {
+            return Swal.fire({ icon: 'error', title: 'Ukuran terlalu besar', text: `Ukuran foto ${(file.size / 1048576).toFixed(1)} MB; maksimal 2 MB.` });
         }
+        fotoBaru = file;
+        if (urlPratinjau) URL.revokeObjectURL(urlPratinjau);
+        urlPratinjau = URL.createObjectURL(file);
+        $img.attr('src', urlPratinjau);
+        $('#agpUnggah').addClass('ada');
+        $('#agpUnggahJudul').text(file.name);
+        $('#agpUnggahKet').text(`${(file.size / 1024).toFixed(0)} KB · tersimpan setelah klik Simpan Perubahan`);
+        $('#agpBatalFoto').prop('hidden', false);
+        cekUbah();
+    };
+    const batalFoto = () => {
+        fotoBaru = null;
+        if (urlPratinjau) { URL.revokeObjectURL(urlPratinjau); urlPratinjau = null; }
+        $img.attr('src', fotoAsli);
+        $('#pProfil').val('');
+        $('#agpUnggah').removeClass('ada');
+        $('#agpUnggahJudul').text('Ganti foto profil');
+        $('#agpUnggahKet').text('Klik atau seret gambar ke sini · JPG, PNG, WEBP · maks 2 MB');
+        $('#agpBatalFoto').prop('hidden', true);
+        cekUbah();
+    };
+    const pilihFile = () => $('#pProfil').trigger('click');
+    $('#agpFoto').on('click', pilihFile).on('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pilihFile(); } });
+    $('#agpUnggah').on('click', e => { if (!$(e.target).closest('#agpBatalFoto').length) pilihFile(); });
+    $('#agpBatalFoto').on('click', e => { e.stopPropagation(); batalFoto(); });
+    $('#pProfil').on('change', function() { setFoto(this.files[0]); });
+    $('#agpUnggah, #agpFoto')
+        .on('dragover dragenter', e => { e.preventDefault(); $('#agpUnggah').addClass('seret'); })
+        .on('dragleave dragend drop', e => { e.preventDefault(); $('#agpUnggah').removeClass('seret'); })
+        .on('drop', e => setFoto(e.originalEvent.dataTransfer?.files?.[0]));
 
-        axios.post('/storeAnggota/' + id, formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data'
-            }
-        }).then((response) => {
-            Swal.fire({
-                title: 'Berhasil!',
-                position: 'top-end',
-                icon: 'success',
-                text: 'Data Anggota Berhasil Diubah!',
-                showConfirmButton: false,
-                width: '400px',
-                timer: 3000
-            }).then(() => {
-                location.reload();
-            });
-        }).catch((err) => {
-            let errorMsg = err.response?.data?.error?.details || err.response?.data?.message || 'Terjadi kesalahan sistem';
-            Swal.fire({
-                title: 'Error',
-                position: 'top-end',
-                icon: 'error',
-                text: errorMsg,
-                showConfirmButton: false,
-                width: '400px',
-                timer: 3000
-            });
-        });
+    // ---- Jadwal cuti (modal yang sama dengan menu Anggota) ----
+    $('#agpCuti, .agp-link-cuti').on('click', function() {
+        axios.get('/anggota/' + id + '/cuti').then(res => {
+            $('.modal-title').html('Jadwal Cuti');
+            $('.modal-body').html(res.data);
+            window.cutiBerubah = false;
+            $('#myModal').one('hidden.bs.modal', () => window.cutiBerubah && location.reload());
+            $('#myModal').modal('show');
+        }).catch(() => Swal.fire({ icon: 'error', title: 'Gagal memuat', text: 'Jadwal cuti tidak dapat dibuka.' }));
     });
 
-    $('#cancle').click(function() {
-        $('#myModal').modal('hide');
+    // ---- Kembalikan ke data awal ----
+    $('#cancle').on('click', function() {
+        Object.keys(wajib).forEach(k => $('#' + k).val(nilaiAwal[k]));
+        $('input[name="flexRadioDefault"]').prop('checked', false);
+        if (nilaiAwal.jk) $(`input[name="flexRadioDefault"][value="${nilaiAwal.jk}"]`).prop('checked', true);
+        $f.find('.agf-field').removeClass('salah');
+        cekNip();
+        batalFoto();
     });
+
+    // ---- Simpan ----
+    $('#store').on('click', function() {
+        const data = ambil();
+        const kosong = Object.keys(wajib).filter(k => !data[k]);
+        kosong.forEach(k => $('#' + k).closest('.agf-field').addClass('salah'));
+        if (!data.jk) { $('#laki').closest('.agf-field').addClass('salah'); kosong.push('jk'); }
+        if (kosong.length) {
+            $('#' + (kosong[0] === 'jk' ? 'laki' : kosong[0])).trigger('focus');
+            return Swal.fire({ icon: 'warning', title: 'Lengkapi isian', text: 'Kolom bertanda * wajib diisi.', showConfirmButton: false, timer: 3000 });
+        }
+
+        const fd = new FormData();
+        fd.append('id', id);
+        Object.entries(data).forEach(([k, v]) => fd.append(k, v));
+        if (fotoBaru) fd.append('foto_profil', fotoBaru);
+
+        const $btn = $(this).prop('disabled', true);
+        $btn.find('.mdi').attr('class', 'mdi mdi-loading mdi-spin');
+        axios.post('/storeAnggota/' + id, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+            .then(() => Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Profil Anda berhasil diperbarui.', showConfirmButton: false, timer: 1800 })
+                .then(() => location.reload()))
+            .catch(err => {
+                $btn.prop('disabled', false).find('.mdi').attr('class', 'mdi mdi-content-save-outline');
+                const d = err.response?.data || {};
+                const pesan = d.messages || d.message || 'Terjadi kesalahan, coba lagi.';
+                if (/email/i.test(pesan)) $('#email').closest('.agf-field').addClass('salah');
+                if (/foto/i.test(pesan)) $('#agpUnggah').addClass('salah');
+                Swal.fire({ icon: 'error', title: 'Gagal menyimpan', text: pesan, showConfirmButton: false, timer: 3500 });
+            });
+    });
+
+    // Peringatan bila meninggalkan halaman dengan perubahan belum disimpan
+    window.addEventListener('beforeunload', e => {
+        if (!$('#store').prop('disabled') && !$('#agpUbah').prop('hidden')) { e.preventDefault(); e.returnValue = ''; }
+    });
+})();
 </script>
 @endpush
