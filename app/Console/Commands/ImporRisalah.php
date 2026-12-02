@@ -43,7 +43,7 @@ class ImporRisalah extends Command
             return self::FAILURE;
         }
 
-        $nama = fn ($p) => $p ? $p['teks'] . ($p['id'] || ($p['bukan_nama'] ?? false) ? '' : ' ⚠') : '-';
+        $nama = fn ($p) => $p ? $p['teks'] . (collect($p['orang'])->every(fn ($o) => $o['id']) ? '' : ' ⚠') : '-';
         $this->info(count($baris) . ' jadwal terbaca' . ($lewat ? ', ' . count($lewat) . ' baris tanpa tanggal dilewati (blok rekap).' : '.'));
         $this->table(
             ['Baris', 'Tanggal', 'Jam', 'Unit', 'Status', 'Perekam 1', 'Transkrip', 'Editor', 'Validator', 'Durasi', 'Catatan'],
@@ -75,11 +75,15 @@ class ImporRisalah extends Command
         }
 
         $master = $impor->masterBaru($baris);
-        if ($master['unit'] || $master['ruang']) {
+        if ($master['unit']) {
             $this->newLine();
-            $this->info('Data master baru yang akan dibuat:');
-            $master['unit'] && $this->line('  Unit kerja : ' . implode(', ', $master['unit']));
-            $master['ruang'] && $this->line('  Ruang rapat: ' . implode(', ', $master['ruang']));
+            $this->info('Unit kerja baru yang akan dibuat di master:');
+            $this->line('  ' . implode(', ', $master['unit']));
+        }
+        if ($master['ruang']) {
+            $this->newLine();
+            $this->info('Tempat di luar master ruang (disimpan sebagai teks, tanpa master baru):');
+            $this->line('  ' . implode(', ', $master['ruang']));
         }
 
         if (! $this->option('simpan')) {
@@ -105,7 +109,7 @@ class ImporRisalah extends Command
 
         $this->info("Selesai: {$hasil['dibuat']} jadwal disimpan, {$hasil['duplikat']} dilewati karena sudah ada.");
         $hasil['unit_baru'] && $this->line('Unit kerja baru : ' . implode(', ', $hasil['unit_baru']));
-        $hasil['ruang_baru'] && $this->line('Ruang rapat baru: ' . implode(', ', $hasil['ruang_baru']));
+        $hasil['ruang_teks'] && $this->line('Tempat sebagai teks: ' . implode(', ', $hasil['ruang_teks']));
 
         return self::SUCCESS;
     }

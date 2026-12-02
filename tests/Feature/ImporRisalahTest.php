@@ -92,7 +92,7 @@ class ImporRisalahTest extends TestCase
         $this->assertSame('Impor Excel', $a->statusLogs()->first()->nama_pengubah);
 
         $b = Risalah::where('rapat', 'Rapat')->firstOrFail();
-        $this->assertSame(['Barengan', null, 'Bani Saputra, Wiwid Widya, Erine Damayanti', $id('Bani Saputra'), 'Wiwid Widya, Bani Saputra', $id('Wiwid Widya')],
+        $this->assertSame([null, null, 'Bani Saputra, Wiwid Widya, Erine Damayanti', $id('Bani Saputra'), 'Wiwid Widya, Bani Saputra', $id('Wiwid Widya')],
             [$b->transkrip, $b->transkrip_id, $b->editor, $b->editor_id, $b->validator, $b->validator_id]);
         // setiap nama menjadi petugas tersendiri
         $this->assertSame([$id('Bani Saputra'), $id('Wiwid Widya'), $id('Erine Damayanti')], $b->petugasPeran('editor')->pluck('anggota_id')->all());
@@ -100,14 +100,15 @@ class ImporRisalahTest extends TestCase
         $this->assertNull($b->tgl_selesai);
 
         $c = Risalah::where('rapat', 'RDP')->firstOrFail();
-        $this->assertSame(['Fajar Nugroho', $id('Fajar Nugroho'), 'Internal', null], [$c->perekam_1, $c->perekam_1_id, $c->editor, $c->editor_id]);
+        $this->assertSame(['Fajar Nugroho', $id('Fajar Nugroho'), null, null], [$c->perekam_1, $c->perekam_1_id, $c->editor, $c->editor_id]);
 
         $d = Risalah::where('rapat', 'Sidang Etik')->firstOrFail();
         $this->assertSame(['-', '-', 'Belum Terlaksana'], [$d->perekam_1, $d->tempat, $d->status]);
 
-        // master baru dibuat otomatis
+        // unit baru dibuat di master; ruang di luar master tetap teks apa adanya, tanpa master baru
         $this->assertTrue(UnitKerja::where('nama', 'PURT')->exists());
-        $this->assertSame(['B', '3'], RuangRapat::where('nama', 'Ruang Kutai')->first()->only(['gedung', 'lantai']) === ['gedung' => 'B', 'lantai' => '3'] ? ['B', '3'] : []);
+        $this->assertSame([null, 'R. Kutai Gd. B Lt. 3'], [$c->ruang_rapat_id, $c->tempat]);
+        $this->assertSame(1, RuangRapat::count());
 
         // impor ulang: tidak ada yang dobel
         $this->artisan('risalah:impor', ['file' => $this->file, '--simpan' => true, '--peta' => $peta, '--no-interaction' => true])

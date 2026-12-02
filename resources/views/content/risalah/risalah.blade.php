@@ -14,6 +14,11 @@
                         <h5 class="font-weight-bold">Kelola Data Risalah Setjen DPD RI</h5>
                     </div>
                     <div>
+                        @if (Auth::user()->isAdmin())
+                        <button type="button" id="imporRisalah" class="btn btn-outline-success">
+                            <i class="mdi mdi-file-upload-outline"></i> Impor Excel
+                        </button>
+                        @endif
                         <button type="button" id="exportRisalah" class="btn btn-outline-success">
                             <i class="mdi mdi-file-excel"></i> Export Data
                         </button>
@@ -278,6 +283,10 @@
 
         $('#exportRisalah').click(function() {
             openModal('/exportRisalah', 'Export Data Risalah');
+        });
+
+        $('#imporRisalah').click(function() {
+            openModal('/imporRisalah', 'Impor Data Risalah dari Excel');
         });
     });
 

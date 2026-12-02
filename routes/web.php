@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\IndexController;
+use App\Http\Controllers\ImporRisalahController;
 use App\Http\Controllers\RisalahController;
 use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\AuthController;
@@ -73,6 +74,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/deleteRisalah/{id}', [RisalahController::class, 'destroyRisalah']);
     Route::get('/exportRisalah', [RisalahController::class, 'export']);
     Route::post('/getExport', [RisalahController::class, 'exportExcel'])->name('risalah.export');
+    Route::get('/imporRisalah', [ImporRisalahController::class, 'form']);
+    Route::post('/risalah/impor/pratinjau', [ImporRisalahController::class, 'pratinjau']);
+    Route::post('/risalah/impor/simpan', [ImporRisalahController::class, 'simpan']);
     Route::post('/risalah/{id}/penyelesaian', [RisalahController::class, 'simpanPenyelesaian'])->whereNumber('id');
     Route::post('/risalah/{id}/lampiran', [LampiranController::class, 'store'])->whereNumber('id');
     Route::get('/risalah/lampiran/{id}/unduh', [LampiranController::class, 'download'])->whereNumber('id');

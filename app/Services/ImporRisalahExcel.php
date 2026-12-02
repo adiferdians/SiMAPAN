@@ -10,6 +10,7 @@ use App\Models\UnitKerja;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
@@ -50,16 +51,24 @@ class ImporRisalahExcel
     private array $peta = [];
 
     private array $unitBaru = [];
-    private array $ruangBaru = [];
+    private array $ruangTeks = [];
 
     /** laporan pencocokan nama: panggilan => ['anggota' => nama|null, 'ambigu' => [...]] */
     public array $nama = [];
 
-    public function __construct(?string $fileMap = null)
+    /**
+     * @param  array<string, int|string|null>  $peta  pemetaan dari layar impor: panggilan => id anggota (kosong = biarkan teks)
+     */
+    public function __construct(?string $fileMap = null, array $peta = [])
     {
         $this->anggota = Anggota::withTrashed()->get(['id', 'nama']);
         if ($fileMap) {
             $this->muatPeta($fileMap);
+        }
+        foreach ($peta as $panggilan => $id) {
+            if ($id && ($a = $this->anggota->firstWhere('id', (int) $id))) {
+                $this->peta[self::kunci($panggilan)] = $a->id;
+            }
         }
     }
 
@@ -71,6 +80,7 @@ class ImporRisalahExcel
     public function baca(string $path): array
     {
         $sheet = IOFactory::load($path)->getSheet(0);
+        self::isiSelGabung($sheet);
         $data = $sheet->toArray(null, true, false, false);
         $kolom = $this->petakanJudul($data[0] ?? []);
 
@@ -94,21 +104,19 @@ class ImporRisalahExcel
     /**
      * Simpan hasil baca ke database (satu transaksi). Baris yang sudah ada (tanggal + jam + unit + agenda sama) dilewati.
      *
-     * @return array{dibuat: int, duplikat: int, unit_baru: array, ruang_baru: array}
+     * @return array{dibuat: int, duplikat: int, unit_baru: array, ruang_teks: array}
      */
-    public function simpan(array $baris): array
+    public function simpan(array $baris, ?Anggota $oleh = null): array
     {
         $dibuat = 0;
         $duplikat = 0;
 
-        DB::transaction(function () use ($baris, &$dibuat, &$duplikat) {
+        DB::transaction(function () use ($baris, $oleh, &$dibuat, &$duplikat) {
             foreach ($baris as $b) {
                 $unitId = $this->idUnit($b['unit_kerja']);
                 [$ruangId, $tempat] = $b['tempat'] === '-' ? [null, '-'] : $this->idRuang($b['tempat']);
 
-                $ada = Risalah::withTrashed()->where('tgl', $b['tgl'])->where('jam', 'like', $b['jam'] . '%')
-                    ->where('unit_kerja', $b['unit_kerja'])->where('agenda', $b['agenda'])->exists();
-                if ($ada) {
+                if ($this->sudahAda($b)) {
                     $duplikat++;
                     continue;
                 }
@@ -137,23 +145,46 @@ class ImporRisalahExcel
 
                 RisalahStatusLog::create([
                     'risalah_id' => $r->id, 'status_lama' => null, 'status_baru' => $b['status'],
-                    'anggota_id' => null, 'nama_pengubah' => 'Impor Excel',
+                    'anggota_id' => $oleh?->id, 'nama_pengubah' => $oleh ? $oleh->nama . ' (impor Excel)' : 'Impor Excel',
                 ]);
                 $dibuat++;
             }
         });
 
-        return ['dibuat' => $dibuat, 'duplikat' => $duplikat, 'unit_baru' => array_keys($this->unitBaru), 'ruang_baru' => array_keys($this->ruangBaru)];
+        return ['dibuat' => $dibuat, 'duplikat' => $duplikat, 'unit_baru' => array_keys($this->unitBaru), 'ruang_teks' => array_keys($this->ruangTeks)];
     }
 
-    /** Unit kerja & ruang yang belum ada di master (untuk pratinjau) */
+    /** Jadwal yang sama (tanggal + jam + unit + agenda) sudah ada, termasuk yang di tempat sampah */
+    public function sudahAda(array $b): bool
+    {
+        return Risalah::withTrashed()->where('tgl', $b['tgl'])->where('jam', 'like', $b['jam'] . '%')
+            ->where('unit_kerja', $b['unit_kerja'])->where('agenda', $b['agenda'])->exists();
+    }
+
+    /**
+     * Sel gabung (merge) hanya menyimpan nilai di sel kiri-atas; isi ke semua selnya
+     * supaya baris di bawahnya tidak terbaca kosong (mis. perekam yang sama untuk 2 sesi).
+     */
+    private static function isiSelGabung(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet): void
+    {
+        foreach ($sheet->getMergeCells() as $rentang) {
+            $sel = Coordinate::extractAllCellReferencesInRange($rentang);
+            $nilai = $sheet->getCell($sel[0])->getValue();
+            $sheet->unmergeCells($rentang);
+            foreach (array_slice($sel, 1) as $ref) {
+                $sheet->getCell($ref)->setValue($nilai);
+            }
+        }
+    }
+
+    /** Unit kerja yang akan dibuat & tempat di luar master ruang (untuk pratinjau) */
     public function masterBaru(array $baris): array
     {
         $unit = UnitKerja::pluck('nama')->map(fn ($n) => self::kunci($n))->all();
         $ruang = RuangRapat::pluck('nama')->map(fn ($n) => self::kunciRuang($n))->all();
         $u = collect($baris)->pluck('unit_kerja')->unique()->reject(fn ($n) => in_array(self::kunci($n), $unit, true))->values()->all();
         $t = collect($baris)->pluck('tempat')->unique()->reject(fn ($n) => $n === '-' || in_array(self::kunciRuang($n), $ruang, true))
-            ->map(fn ($n) => self::namaRuang($n)['nama'])->unique()->values()->all();
+            ->values()->all();
 
         return ['unit' => $u, 'ruang' => $t];
     }
@@ -240,8 +271,9 @@ class ImporRisalahExcel
         }
         $orang = array_values(array_filter(array_map('trim', preg_split('/\s*(?:,|&|\/|\bdan\b)\s*/iu', $teks))));
         $pertama = $orang[0] ?? '';
+        // "Barengan", "Internal", dll. bukan nama petugas -> dikosongkan
         if ($pertama === '' || in_array(mb_strtolower($pertama), self::BUKAN_NAMA, true)) {
-            return ['teks' => $teks, 'id' => null, 'bukan_nama' => true, 'orang' => [['id' => null, 'nama' => $teks]]];
+            return null;
         }
 
         $daftar = [];
@@ -340,14 +372,20 @@ class ImporRisalahExcel
         return $u->id;
     }
 
-    /** @return array{0: int, 1: string} [id ruang, nama tampilan dari master] */
+    /**
+     * Ruang cocok master -> [id, nama master]; tidak cocok -> [null, teks apa adanya].
+     * Master ruang hanya acuan, jadi tidak dibuat otomatis.
+     *
+     * @return array{0: ?int, 1: string}
+     */
     private function idRuang(string $tempat): array
     {
         $kunci = self::kunciRuang($tempat);
         $r = RuangRapat::all(['id', 'nama'])->first(fn ($r) => self::kunciRuang($r->nama) === $kunci);
         if (! $r) {
-            $r = RuangRapat::create(self::namaRuang($tempat));
-            $this->ruangBaru[$r->nama] = true;
+            $this->ruangTeks[$tempat] = true;
+
+            return [null, $tempat];
         }
 
         return [$r->id, $r->nama];
@@ -368,18 +406,6 @@ class ImporRisalahExcel
         $s = preg_replace('/\s+(gd\.?|g\.|gedung)\s.*$/u', '', $s);
 
         return trim($s);
-    }
-
-    /** Pecah teks tempat menjadi nama / gedung / lantai untuk master ruang rapat baru */
-    public static function namaRuang(string $tempat): array
-    {
-        $bersih = trim(preg_replace('/\(.*?\)/', '', $tempat));
-        $gedung = preg_match('/\b(?:Gd\.?|G\.|Gedung)\s*([A-Za-z0-9 ]+?)(?=\s+Lt\b|\s*$)/u', $bersih, $m) ? trim($m[1]) : '-';
-        $lantai = preg_match('/\bLt\.?\s*(\d+)/u', $bersih, $m) ? $m[1] : '-';
-        $inti = trim(preg_replace('/\s+(Gd\.?|G\.|Gedung)\s.*$/u', '', $bersih));
-        $nama = preg_match('/^R\.\s*(.+)$/u', $inti, $m) ? 'Ruang ' . trim($m[1]) : $inti;
-
-        return ['nama' => $nama, 'gedung' => $gedung, 'lantai' => $lantai];
     }
 
     public static function tanggal($v): ?string

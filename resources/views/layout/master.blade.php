@@ -296,7 +296,7 @@
 
             // Skeleton modal: modal langsung terbuka dengan kerangka konten selama isi
             // form/detail dimuat dari server, lalu diganti isi asli (dipasang oleh view).
-            const MODAL_URL = /^\/?(createRisalah|editRisalah|viewRisalah|exportRisalah|createAnggota|editAnggota|viewAnggota|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|viewMasaSidang|anggota\/\d+\/cuti)(\/|\?|$)/;
+            const MODAL_URL = /^\/?(createRisalah|editRisalah|viewRisalah|exportRisalah|imporRisalah|createAnggota|editAnggota|viewAnggota|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|viewMasaSidang|anggota\/\d+\/cuti)(\/|\?|$)/;
             const SMALL_URL = /^\/?(viewAnggota|anggota\/\d+\/cuti|exportRisalah|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|viewMasaSidang)(\/|\?|$)/;
             const skeletonHtml = (rows) => '<div class="modal-skeleton" aria-hidden="true">' +
                 Array.from({ length: rows }, () => '<div class="sk-field"><span class="sk sk-label"></span><span class="sk sk-input"></span></div>').join('') +

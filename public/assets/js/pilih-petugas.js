@@ -79,7 +79,13 @@
         const buka = () => {
             if (sel.disabled) return;
             document.querySelectorAll('.agf-multi.buka').forEach((m) => m !== root && m.classList.remove('buka'));
+            const baru = !root.classList.contains('buka');
             root.classList.add('buka');
+            // Panel di bawah layar (mis. modal di HP): gulir secukupnya agar terlihat
+            if (baru) setTimeout(() => {
+                const r = panel.getBoundingClientRect();
+                if (r.bottom > window.innerHeight || r.top < 0) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }, 160); // setelah transisi buka selesai
         };
         const tutup = () => { root.classList.remove('buka'); if (cari.value) { cari.value = ''; render(); } };
         const alih = (value) => {
