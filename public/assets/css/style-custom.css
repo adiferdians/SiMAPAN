@@ -333,7 +333,18 @@ textarea:focus {
 #excel-table .tabulator-row .tabulator-cell[tabulator-field="jam"],
 #excel-table .tabulator-row .tabulator-cell[tabulator-field="status"] { justify-content: center; }
 #excel-table .tabulator-row .tabulator-cell.tb-no { justify-content: center; color: var(--ht-muted); font-weight: 600; }
-#excel-table .tabulator-row .tabulator-cell.tabulator-frozen { background: transparent; border-right: 0; }
+/* Kolom # dibekukan: harus di atas sel lain & berlatar sendiri, supaya isi kolom lain tidak tampak menumpuk saat digulir ke kanan */
+#excel-table .tabulator-row .tabulator-cell.tabulator-frozen {
+    position: sticky; left: 0; z-index: 3; background: transparent; border-right: 0; overflow: visible;
+}
+#excel-table .tabulator-row .tabulator-cell.tabulator-frozen::after {
+    content: ""; position: absolute; inset: 5px 0 5px 2px; z-index: -1; pointer-events: none;
+    background: #fff; border: 1px solid var(--ht-border); border-right: 0; border-radius: 12px 0 0 12px;
+    box-shadow: 6px 0 8px -6px rgba(16, 24, 40, .14);
+    transition: background-color .15s ease, border-color .15s ease;
+}
+#excel-table .tabulator-row:hover .tabulator-cell.tabulator-frozen::after { background: var(--ht-row-hover); border-color: #cfe0bd; }
+#excel-table .tabulator-header .tabulator-col.tabulator-frozen { position: sticky; left: 0; z-index: 3; }
 #excel-table .tabulator-row .tabulator-cell.tb-unit { font-weight: 600; }
 #excel-table .tabulator-row .tabulator-cell.kolom-agenda { display: block; line-height: 58px; }
 #excel-table .tabulator-placeholder { padding: 32px 0; }

@@ -343,7 +343,7 @@
                             icon: 'error',
                             text: err.response?.data?.message || 'Terjadi kesalahan sistem',
                             showConfirmButton: false,
-                            timer: 1500
+                            timer: 3500
                         });
                     });
             }

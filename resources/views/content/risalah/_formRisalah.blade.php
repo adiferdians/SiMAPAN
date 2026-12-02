@@ -80,7 +80,9 @@
                 <div><h6>Petugas</h6><small>Klik kolom untuk memilih; pegawai yang cuti pada tanggal rapat tidak dapat dipilih</small></div>
             </header>
 
-            @foreach ([['perekam', 'Perekam', 'mdi-microphone-outline', true, 'Pilih perekam'],
+            {{-- Perekam boleh menyusul selama status Belum Terlaksana; tahap berikutnya wajib --}}
+            @php $perekamWajib = \App\Models\Risalah::wajibPerekam($risalah?->status); @endphp
+            @foreach ([['perekam', 'Perekam', 'mdi-microphone-outline', $perekamWajib, $perekamWajib ? 'Pilih perekam' : 'Pilih perekam (boleh menyusul)'],
                        ['transkrip', 'Transkrip', 'mdi-keyboard-outline', false, 'Pilih transkriptor'],
                        ['editor', 'Editor', 'mdi-file-document-edit-outline', false, 'Pilih editor']] as [$k, $label, $ikon, $wajib, $ph])
             @php
@@ -169,7 +171,8 @@
             if (id) data.status = $('#status').val();
 
             // Tandai kolom wajib yang kosong
-            const wajib = { unit_kerja_id: '#unit_kerja', tgl: '#tgl', jam: '#jam', tempat: '#tempat', perekam: '#perekam', rapat: '#rapat' };
+            const wajib = { unit_kerja_id: '#unit_kerja', tgl: '#tgl', jam: '#jam', tempat: '#tempat', rapat: '#rapat' };
+            if (@json($perekamWajib)) wajib.perekam = '#perekam'; // Belum Terlaksana: perekam boleh menyusul
             const kosong = Object.keys(wajib).filter(k => Array.isArray(data[k]) ? !data[k].length : !data[k]);
             kosong.forEach(k => $(wajib[k]).closest('.agf-field').addClass('salah'));
             if (agendaKosong) $('.agf-agenda').addClass('salah');

@@ -72,6 +72,12 @@ class Risalah extends Model
     /** Kata yang bukan nama orang di kolom petugas lama */
     private const BUKAN_NAMA = ['barengan', 'internal', 'mandiri', '-', 'tidak ada'];
 
+    /** Selain Belum Terlaksana, risalah wajib punya minimal 1 perekam */
+    public static function wajibPerekam(?string $status): bool
+    {
+        return ($status ?: self::STATUS_BELUM) !== self::STATUS_BELUM;
+    }
+
     /** Urutan tahap status (untuk mengisi / mengosongkan tanggal penyelesaian) */
     public static function tahap(?string $status): int
     {

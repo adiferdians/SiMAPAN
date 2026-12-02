@@ -76,12 +76,47 @@ class PetugasMultiTest extends TestCase
         $this->assertSame('Arif, Eka Putri', $r->fresh()->editor);
     }
 
-    public function test_perekam_wajib_dan_id_tidak_dikenal_ditolak(): void
+    public function test_perekam_opsional_saat_input_pertama_wajib_saat_ubah(): void
     {
-        $this->kirim(['perekam' => []])->assertStatus(422)->assertJsonFragment(['messages' => 'Perekam wajib diisi minimal 1 orang.']);
         $this->kirim(['perekam' => ['99999']])->assertStatus(422);
         $this->kirim(['perekam' => ['<script>']])->assertStatus(422);
         $this->assertSame(0, Risalah::count());
+
+        // input pertama tanpa perekam -> tersimpan, kolom ringkasan '-'
+        $this->kirim(['perekam' => [], 'transkrip' => []])->assertStatus(201);
+        $r = Risalah::firstOrFail();
+        $this->assertSame(['-', null, 0], [$r->perekam_1, $r->perekam_1_id, $r->petugasPeran('perekam')->count()]);
+
+        // ubah, status masih Belum Terlaksana -> perekam tetap boleh kosong
+        $this->kirim(['perekam' => [], 'transkrip' => [], 'status' => 'Belum Terlaksana', 'jam' => '10:00'], $r->id)->assertStatus(201);
+
+        // ubah status lewat tabel ke Perekaman tanpa perekam -> ditolak; status asal-asalan ditolak
+        $this->actingAs($this->admin)->postJson("/risalah/changeStatus/{$r->id}", ['status' => 'Perekaman'])->assertStatus(422)
+            ->assertJsonPath('message', 'Isi perekam terlebih dahulu (menu Ubah) sebelum status diubah ke Perekaman.');
+        $this->actingAs($this->admin)->postJson("/risalah/changeStatus/{$r->id}", ['status' => 'Ngawur'])->assertStatus(422);
+        $this->assertSame('Belum Terlaksana', $r->fresh()->status);
+
+        // isi perekam -> status bisa naik; setelah itu perekam wajib saat ubah
+        $this->kirim(['perekam' => $this->id('Arif'), 'transkrip' => [], 'status' => 'Belum Terlaksana'], $r->id)->assertStatus(201);
+        $this->actingAs($this->admin)->postJson("/risalah/changeStatus/{$r->id}", ['status' => 'Perekaman'])->assertStatus(201);
+        $this->kirim(['perekam' => [], 'transkrip' => [], 'status' => 'Perekaman'], $r->id)->assertStatus(422)
+            ->assertJsonFragment(['messages' => 'Perekam wajib diisi minimal 1 orang bila status sudah Perekaman.']);
+        $this->assertSame('Arif', $r->fresh()->perekam_1);
+
+        // input baru langsung dengan status lanjut tanpa perekam -> ditolak
+        $this->kirim(['perekam' => [], 'transkrip' => [], 'status' => 'Transkripsi', 'jam' => '15:00'])->assertStatus(422);
+    }
+
+    public function test_tanda_wajib_perekam_mengikuti_status(): void
+    {
+        $this->actingAs($this->admin)->get('/createRisalah')->assertOk()
+            ->assertSee('Pilih perekam (boleh menyusul)')->assertDontSee('<label for="perekam_cari">Perekam <b>*</b>', false);
+        $this->kirim()->assertStatus(201);
+        $r = Risalah::firstOrFail();
+        $this->actingAs($this->admin)->get('/editRisalah/' . $r->id)->assertOk()->assertSee('Pilih perekam (boleh menyusul)');
+        $r->update(['status' => 'Perekaman']);
+        $this->actingAs($this->admin)->get('/editRisalah/' . $r->id)->assertOk()
+            ->assertSee('<label for="perekam_cari">Perekam <b>*</b>', false);
     }
 
     public function test_bentrok_dan_cuti_dicek_untuk_setiap_orang(): void

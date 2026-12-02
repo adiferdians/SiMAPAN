@@ -93,8 +93,9 @@ class RisalahController extends Controller
         if (! $petugas) {
             return response()->json(['success' => false, 'messages' => 'Pegawai yang dipilih tidak ditemukan.'], 422);
         }
-        if (empty($petugas['perekam'])) {
-            return response()->json(['success' => false, 'messages' => 'Perekam wajib diisi minimal 1 orang.'], 422);
+        // Perekam boleh menyusul selama status masih Belum Terlaksana; tahap berikutnya wajib ada perekam.
+        if (empty($petugas['perekam']) && Risalah::wajibPerekam($request->status)) {
+            return response()->json(['success' => false, 'messages' => 'Perekam wajib diisi minimal 1 orang bila status sudah ' . $request->status . '.'], 422);
         }
 
         $data = $request->only(['tgl', 'jam', 'rapat', 'agenda']) + $relasi;
@@ -126,7 +127,7 @@ class RisalahController extends Controller
                     $risalah->update($data);
                     RisalahStatusLog::catat($risalah, $statusLama, $risalah->status);
                 } else {
-                    $risalah = Risalah::create($data + ['perekam_1' => $petugas['perekam'][0]['nama']]);
+                    $risalah = Risalah::create($data + ['perekam_1' => $petugas['perekam'][0]['nama'] ?? '-']);
                     RisalahStatusLog::catat($risalah, null, $risalah->status);
                 }
                 foreach ($petugas as $peran => $orang) {
@@ -162,11 +163,16 @@ class RisalahController extends Controller
 
     public function changeStatus(Request $request, $id)
     {
-        if ($error = $this->validateJson($request->all(), ['status' => 'required'])) {
+        if ($error = $this->validateJson($request->all(), ['status' => ['required', 'in:' . implode(',', Risalah::STATUS_SEMUA)]])) {
             return $error;
         }
 
         $risalah = Risalah::findOrFail($id);
+        if (Risalah::wajibPerekam($request->status) && $risalah->petugasPeran('perekam')->isEmpty()) {
+            $pesan = 'Isi perekam terlebih dahulu (menu Ubah) sebelum status diubah ke ' . $request->status . '.';
+
+            return response()->json(['success' => false, 'message' => $pesan, 'messages' => $pesan], 422);
+        }
         $statusLama = $risalah->status;
         $risalah->update(['status' => $request->status]);
         RisalahStatusLog::catat($risalah, $statusLama, $risalah->status);
