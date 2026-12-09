@@ -63,11 +63,12 @@
             <div class="agp-aksi">
                 <a href="javascript:void(0)" id="agpCuti"><i class="mdi mdi-calendar-remove-outline"></i><span>Jadwal cuti saya</span><i class="mdi mdi-chevron-right"></i></a>
                 <a href="javascript:void(0)" id="agpDinasLuar"><i class="mdi mdi-briefcase-outline"></i><span>Jadwal dinas luar saya</span><i class="mdi mdi-chevron-right"></i></a>
-                <a href="/ubahPassword"><i class="mdi mdi-lock-reset"></i><span>Ubah password</span><i class="mdi mdi-chevron-right"></i></a>
+                <a href="#keamanan" id="agpKePassword"><i class="mdi mdi-lock-reset"></i><span>Ubah password</span><i class="mdi mdi-chevron-right"></i></a>
             </div>
             <p class="agp-meta">Bergabung {{ $user->created_at?->locale('id')->isoFormat('D MMM YYYY') ?? '—' }} · diperbarui {{ $user->updated_at?->locale('id')->diffForHumans() ?? '—' }}</p>
         </aside>
 
+        <div class="agp-kolom">
         {{-- Form data diri --}}
         <div class="agf-form agp-form">
             <div class="agf-grid">
@@ -158,7 +159,7 @@
                 <section class="agf-sec agf-lebar">
                     <header>
                         <span class="agf-ikon akses"><i class="mdi mdi-shield-account-outline"></i></span>
-                        <div><h6>Akses Aplikasi</h6><small>Hanya dapat diubah admin lewat menu Anggota</small></div>
+                        <div><h6>Akses Aplikasi</h6><small>Hanya dapat diubah admin lewat menu Anggota Risalah</small></div>
                     </header>
                     <div class="agf-baris">
                         <div class="agf-field">
@@ -185,6 +186,53 @@
                 <button type="button" class="btn agf-btn-batal" id="cancle" disabled><i class="mdi mdi-restore"></i> Kembalikan</button>
                 <button type="button" id="store" class="btn agf-btn-simpan" disabled><i class="mdi mdi-content-save-outline"></i> Simpan Perubahan</button>
             </div>
+        </div>
+
+        {{-- Keamanan: ubah password (dulu halaman /ubahPassword) --}}
+        <section class="agf-form agp-keamanan" id="keamanan" aria-labelledby="agpKeamananJudul">
+            <div class="agp-keamanan-head">
+                <span class="agf-ikon kontak"><i class="mdi mdi-shield-lock-outline"></i></span>
+                <div>
+                    <h6 id="agpKeamananJudul">Keamanan</h6>
+                    <small>Password dipakai untuk login bersama email</small>
+                </div>
+                <button type="button" class="btn agf-btn-batal agp-pw-buka" id="agpPwBuka" aria-expanded="false" aria-controls="agpPwForm"><i class="mdi mdi-lock-reset"></i> Ubah password</button>
+            </div>
+            <div class="agp-pw-form" id="agpPwForm" hidden>
+                <div class="agf-field">
+                    <label for="pwLama">Password lama <b>*</b></label>
+                    <div class="agf-input agp-pw">
+                        <i class="mdi mdi-lock-outline"></i>
+                        <input type="password" id="pwLama" autocomplete="current-password" placeholder="Password yang dipakai sekarang">
+                        <button type="button" class="agp-pw-lihat" tabindex="-1" aria-label="Tampilkan password"><i class="mdi mdi-eye-outline"></i></button>
+                    </div>
+                </div>
+                <div class="agf-baris">
+                    <div class="agf-field">
+                        <label for="pwBaru">Password baru <b>*</b></label>
+                        <div class="agf-input agp-pw">
+                            <i class="mdi mdi-lock-plus-outline"></i>
+                            <input type="password" id="pwBaru" autocomplete="new-password" placeholder="Minimal 6 karakter">
+                            <button type="button" class="agp-pw-lihat" tabindex="-1" aria-label="Tampilkan password"><i class="mdi mdi-eye-outline"></i></button>
+                        </div>
+                        <small class="agf-bantu" id="pwBantu">Minimal 6 karakter.</small>
+                    </div>
+                    <div class="agf-field">
+                        <label for="pwUlang">Ulangi password baru <b>*</b></label>
+                        <div class="agf-input agp-pw">
+                            <i class="mdi mdi-lock-check-outline"></i>
+                            <input type="password" id="pwUlang" autocomplete="new-password" placeholder="Ketik ulang password baru">
+                            <button type="button" class="agp-pw-lihat" tabindex="-1" aria-label="Tampilkan password"><i class="mdi mdi-eye-outline"></i></button>
+                        </div>
+                        <small class="agf-bantu" id="pwUlangBantu"></small>
+                    </div>
+                </div>
+                <div class="btn-modal">
+                    <button type="button" class="btn agf-btn-batal" id="pwBatal"><i class="mdi mdi-close"></i> Batal</button>
+                    <button type="button" class="btn agf-btn-simpan" id="pwSimpan"><i class="mdi mdi-content-save-outline"></i> Simpan Password</button>
+                </div>
+            </div>
+        </section>
         </div>
     </div>
 </div>
@@ -320,6 +368,63 @@
                 Swal.fire({ icon: 'error', title: 'Gagal menyimpan', text: pesan, showConfirmButton: false, timer: 3500 });
             });
     });
+
+    // ---- Keamanan: ubah password ----
+    const $pw = $('#agpPwForm');
+    const bukaPw = (fokus = true) => {
+        $pw.prop('hidden', false);
+        $('#agpPwBuka').attr('aria-expanded', 'true').prop('hidden', true);
+        document.getElementById('keamanan').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (fokus) setTimeout(() => $('#pwLama').trigger('focus'), 300);
+    };
+    const tutupPw = () => {
+        $pw.prop('hidden', true).find('input').val('').attr('type', 'password');
+        $pw.find('.agp-pw-lihat .mdi').attr('class', 'mdi mdi-eye-outline');
+        $pw.find('.agf-field').removeClass('salah');
+        $('#pwBantu').text('Minimal 6 karakter.').removeClass('peringatan'); $('#pwUlangBantu').text('').removeClass('peringatan pas');
+        $('#agpPwBuka').attr('aria-expanded', 'false').prop('hidden', false);
+    };
+    $('#agpPwBuka').on('click', () => bukaPw());
+    $('#agpKePassword').on('click', e => { e.preventDefault(); bukaPw(); });
+    $('#pwBatal').on('click', tutupPw);
+    $pw.on('click', '.agp-pw-lihat', function() {
+        const $i = $(this).siblings('input'), lihat = $i.attr('type') === 'password';
+        $i.attr('type', lihat ? 'text' : 'password');
+        $(this).find('.mdi').attr('class', 'mdi ' + (lihat ? 'mdi-eye-off-outline' : 'mdi-eye-outline'));
+        $(this).attr('aria-label', lihat ? 'Sembunyikan password' : 'Tampilkan password');
+    });
+    const cekPw = () => {
+        const b = $('#pwBaru').val(), u = $('#pwUlang').val();
+        $('#pwBantu').text(b && b.length < 6 ? `Kurang ${6 - b.length} karakter lagi.` : 'Minimal 6 karakter.').toggleClass('peringatan', !!b && b.length < 6);
+        $('#pwUlangBantu').text(u ? (u === b ? 'Cocok.' : 'Belum sama dengan password baru.') : '')
+            .toggleClass('peringatan', !!u && u !== b).toggleClass('pas', !!u && u === b);
+    };
+    $pw.on('input', 'input', function() { $(this).closest('.agf-field').removeClass('salah'); cekPw(); })
+        .on('keydown', 'input', e => { if (e.key === 'Enter') { e.preventDefault(); $('#pwSimpan').trigger('click'); } });
+    $('#pwSimpan').on('click', function() {
+        const lama = $('#pwLama').val(), baru = $('#pwBaru').val(), ulang = $('#pwUlang').val();
+        const salah = [];
+        if (!lama) salah.push('#pwLama');
+        if (baru.length < 6) salah.push('#pwBaru');
+        if (!ulang || ulang !== baru) salah.push('#pwUlang');
+        salah.forEach(x => $(x).closest('.agf-field').addClass('salah'));
+        if (salah.length) {
+            $(salah[0]).trigger('focus');
+            return Swal.fire({ icon: 'warning', title: 'Periksa isian', text: !lama ? 'Password lama wajib diisi.' : baru.length < 6 ? 'Password baru minimal 6 karakter.' : 'Ulangi password baru dengan isi yang sama.', showConfirmButton: false, timer: 3000 });
+        }
+        const $b = $(this).prop('disabled', true);
+        $b.find('.mdi').attr('class', 'mdi mdi-loading mdi-spin');
+        axios.post('/kirimPassword', { passwordLama: lama, passwordBaru: baru, passwordKonfirmasi: ulang })
+            .then(() => { tutupPw(); Swal.fire({ icon: 'success', title: 'Password diubah', text: 'Gunakan password baru saat login berikutnya.', showConfirmButton: false, timer: 2200 }); })
+            .catch(err => {
+                const d = err.response?.data || {};
+                const pesan = d.messages || (d.error?.details || []).join(' ') || d.message || 'Password tidak dapat diubah.';
+                if (/lama/i.test(pesan)) { $('#pwLama').closest('.agf-field').addClass('salah'); $('#pwLama').val('').trigger('focus'); }
+                Swal.fire({ icon: 'error', title: 'Gagal', text: pesan, showConfirmButton: false, timer: 3500 });
+            })
+            .finally(() => { $b.prop('disabled', false).find('.mdi').attr('class', 'mdi mdi-content-save-outline'); });
+    });
+    if (location.hash === '#keamanan') bukaPw();
 
     // Peringatan bila meninggalkan halaman dengan perubahan belum disimpan
     window.addEventListener('beforeunload', e => {

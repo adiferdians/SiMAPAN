@@ -102,9 +102,10 @@ class AnggotaController extends Controller
     }
 
 
+    /** Ubah password kini ada di halaman Profil (bagian Keamanan); alamat lama tetap diarahkan ke sana */
     public function ubahPassword()
     {
-        return view('content.anggota.ubahPassword');
+        return redirect('/profil#keamanan');
     }
 
     public function kirimPassword(Request $request)

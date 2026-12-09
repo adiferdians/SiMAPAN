@@ -117,9 +117,6 @@
                             <a class="dropdown-item" href="#" id="dinasLuarSaya">
                                 <i class="mdi mdi-briefcase-outline"></i> Jadwal Dinas Luar Saya
                             </a>
-                            <a class="dropdown-item" href="/ubahPassword">
-                                <i class="mdi mdi-lock-reset"></i> Ubah Password
-                            </a>
                             <div class="dropdown-divider"></div>
                             <a class="dropdown-item akun-keluar" href="#" id="logout">
                                 <i class="mdi mdi-logout"></i> Keluar
@@ -239,6 +236,13 @@
                 <span class="text-muted text-center text-sm-left d-block d-sm-inline-block footer">
                     © 2026 Risalah - Setjen DPD RI
                 </span>
+                {{-- Tautan aplikasi SATRIA (tab baru) --}}
+                <a class="sb-satria" href="https://simleg.id:97/login" target="_blank" rel="noopener noreferrer" title="SATRIA · Sistem Audio Transkripsi Risalah (buka di tab baru)">
+                    <span class="sb-satria-logo"><img src="{{ asset('assets/images/logo-satria.png') }}" alt="" width="40" height="40"></span>
+                    <span class="sb-satria-teks"><b>SATRIA</b><small>Sistem Audio Transkripsi Risalah</small></span>
+                    <i class="mdi mdi-open-in-new sb-satria-buka" aria-hidden="true"></i>
+                    <span class="visually-hidden">(membuka tab baru)</span>
+                </a>
             </nav>
 
             <!-- Modal -->

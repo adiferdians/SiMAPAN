@@ -4337,3 +4337,80 @@ input.tp-asli { display: none !important; }
 .stat-jenis { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 999px; font-size: .62rem; font-weight: 700; }
 .stat-jenis.cuti { background: #fff6dc; color: #8a6100; }
 .stat-jenis.dl { background: #e8f4fa; color: #0b6a80; }
+
+/* Profil: kolom kanan (data diri + keamanan) */
+.agp-kolom { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.agp-keamanan { scroll-margin-top: 90px; background: #fff; border: 1px solid #e9edf3; border-radius: 16px; padding: 16px; }
+.agp-keamanan-head { display: flex; align-items: center; gap: 12px; }
+.agp-keamanan-head > div { flex: 1 1 auto; min-width: 0; }
+.agp-keamanan-head h6 { margin: 0; font-size: .88rem; font-weight: 700; color: #1f1f2e; }
+.agp-keamanan-head small { font-size: .74rem; color: #8a90a0; }
+.agp-keamanan-head .agp-pw-buka { white-space: nowrap; }
+.agp-pw-form { margin-top: 14px; padding-top: 14px; border-top: 1px dashed #e6eaf0; }
+.agp-pw-form .btn-modal { margin-top: 6px; }
+.agp-pw input { padding-right: 40px !important; }
+.agp-pw-lihat {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; border-radius: 8px;
+    background: transparent; color: #8a9384; display: flex; align-items: center; justify-content: center; font-size: 1.05rem;
+}
+.agp-pw-lihat:hover { background: #f1f5ec; color: #3f6e0c; }
+.agp-pw-form .agf-bantu.pas { color: #3f6e0c; }
+.agp-pw-form .agf-bantu.peringatan { color: #b42318; }
+@media (max-width: 575.98px) { .agp-keamanan-head { flex-wrap: wrap; } .agp-keamanan-head .agp-pw-buka { width: 100%; } }
+
+/* =========================================================
+   39. Sidebar: tautan aplikasi SATRIA (warna biru logo, animasi hover)
+   ========================================================= */
+.sb-satria {
+    --s1: #1e6fe8; --s2: #3d8bff; --s3: #6a4ce0;
+    position: relative; display: flex; align-items: center; gap: 10px;
+    margin: 0 16px 18px; padding: 9px 10px 9px 9px; overflow: hidden; isolation: isolate;
+    border-radius: 14px; border: 1px solid #cfe0fb; text-decoration: none !important;
+    background: linear-gradient(135deg, #eef5ff 0%, #e6efff 55%, #efeaff 100%);
+    color: #1450b8; box-shadow: 0 2px 6px rgba(30, 111, 232, .08);
+    transition: transform .25s cubic-bezier(.16, 1, .3, 1), box-shadow .25s ease, border-color .25s ease, color .25s ease;
+}
+/* lapisan gradasi biru → ungu yang muncul saat hover */
+.sb-satria::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0;
+    background: linear-gradient(135deg, var(--s1) 0%, var(--s2) 50%, var(--s3) 100%);
+    transition: opacity .3s ease;
+}
+/* kilau yang menyapu dari kiri ke kanan */
+.sb-satria::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; z-index: -1;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent);
+    transform: skewX(-18deg); pointer-events: none;
+}
+.sb-satria-logo {
+    flex: 0 0 40px; width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
+    background: #fff; box-shadow: 0 2px 6px rgba(30, 111, 232, .18); transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s ease;
+}
+.sb-satria-logo img { width: 34px; height: 34px; object-fit: contain; display: block; }
+.sb-satria-teks { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.sb-satria-teks b { font-size: .86rem; font-weight: 800; letter-spacing: .08em; color: #1450b8; transition: color .25s ease; }
+.sb-satria-teks small { font-size: .62rem; font-weight: 600; color: #4f6fa8; line-height: 1.25; transition: color .25s ease; }
+.sb-satria-buka { flex: 0 0 auto; font-size: .95rem; color: #3d7be6; transition: transform .25s ease, color .25s ease; }
+
+.sb-satria:hover, .sb-satria:focus-visible {
+    transform: translateY(-2px); border-color: transparent; color: #fff;
+    box-shadow: 0 10px 22px rgba(30, 111, 232, .32), 0 2px 6px rgba(106, 76, 224, .2);
+}
+.sb-satria:hover::before, .sb-satria:focus-visible::before { opacity: 1; }
+.sb-satria:hover::after, .sb-satria:focus-visible::after { animation: sbSatriaKilau .9s ease; }
+.sb-satria:hover .sb-satria-logo, .sb-satria:focus-visible .sb-satria-logo { transform: rotate(-8deg) scale(1.08); box-shadow: 0 4px 12px rgba(10, 40, 120, .3); }
+.sb-satria:hover .sb-satria-teks b, .sb-satria:hover .sb-satria-teks small,
+.sb-satria:focus-visible .sb-satria-teks b, .sb-satria:focus-visible .sb-satria-teks small { color: #fff; }
+.sb-satria:hover .sb-satria-buka, .sb-satria:focus-visible .sb-satria-buka { color: #fff; transform: translate(2px, -2px); }
+.sb-satria:active { transform: translateY(0) scale(.98); }
+.sb-satria:focus-visible { outline: 2px solid #9cc2ff; outline-offset: 2px; }
+@keyframes sbSatriaKilau { from { left: -60%; } to { left: 120%; } }
+
+/* sidebar ringkas (ikon saja): tampilkan logo saja */
+body.sidebar-icon-only .sb-satria { margin: 0 auto 16px; width: 52px; padding: 5px; justify-content: center; gap: 0; }
+body.sidebar-icon-only .sb-satria-teks, body.sidebar-icon-only .sb-satria-buka { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .sb-satria, .sb-satria-logo, .sb-satria-buka { transition: none; }
+    .sb-satria:hover::after { animation: none; }
+}

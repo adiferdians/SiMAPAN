@@ -106,7 +106,7 @@ class SipmtSmokeTest extends TestCase
 
         $urls = [
             '/dashboard', '/profil', '/anggota', '/createAnggota', "/viewAnggota/{$other->id}", "/editAnggota/{$other->id}",
-            '/ubahPassword', '/risalah', '/risalah?search=Pleno&status=Belum+Terlaksana', '/createRisalah',
+            '/risalah', '/risalah?search=Pleno&status=Belum+Terlaksana', '/createRisalah',
             '/createRisalah?tgl_agenda=2026-11-21', "/viewRisalah/{$r->id}", "/editRisalah/{$r->id}", '/exportRisalah',
             '/allData', '/viewMasaSidang',
             '/ruang-rapat', '/create-ruang-rapat', "/edit-ruang-rapat/{$ruang->id}",
@@ -331,6 +331,9 @@ class SipmtSmokeTest extends TestCase
 
     public function test_ubah_password(): void
     {
+        $this->asAdmin()->get('/ubahPassword')->assertRedirect('/profil#keamanan');
+        $this->asAdmin()->get('/profil')->assertOk()->assertSee('id="keamanan"', false)->assertSee('Simpan Password');
+        $this->asAdmin()->get('/dashboard')->assertDontSee('href="/ubahPassword"', false);
         $this->asAdmin()->postJson('/kirimPassword', ['passwordLama' => 'salah', 'passwordBaru' => 'baru1234', 'passwordKonfirmasi' => 'baru1234'])->assertStatus(422);
         $this->asAdmin()->postJson('/kirimPassword', ['passwordLama' => 'rahasia123', 'passwordBaru' => 'baru1234', 'passwordKonfirmasi' => 'beda1234'])->assertStatus(422);
         $this->asAdmin()->postJson('/kirimPassword', ['passwordLama' => 'rahasia123', 'passwordBaru' => 'baru1234', 'passwordKonfirmasi' => 'baru1234'])->assertStatus(201);
