@@ -16,7 +16,7 @@ class ProfilController extends Controller
     public function index()
     {
         $user = Auth::user()->load('cutiBerjalan');
-        $cutiBerikut = $user->cuti()->reorder('mulai')
+        $cutiBerikut = $user->ketidakhadiran()->reorder('mulai')
             ->whereDate('mulai', '>', now()->toDateString())->first();
 
         return view('content.anggota.profil', compact('user', 'cutiBerikut'));

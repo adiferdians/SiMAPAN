@@ -57,12 +57,23 @@ class Anggota extends Authenticatable
                 Risalah::withTrashed()->whereNotIn('id', $ids)->where("{$k}_id", $m->id)->toBase()->update([$k => $m->nama]);
             }
         });
-        static::forceDeleted(fn (Anggota $a) => $a->cuti()->delete());
+        static::forceDeleted(fn (Anggota $a) => $a->ketidakhadiran()->delete());
+    }
+
+    /** Semua periode tidak di kantor (cuti + dinas luar) */
+    public function ketidakhadiran()
+    {
+        return $this->hasMany(CutiAnggota::class)->orderByDesc('mulai');
     }
 
     public function cuti()
     {
-        return $this->hasMany(CutiAnggota::class)->orderByDesc('mulai');
+        return $this->ketidakhadiran()->where('jenis', CutiAnggota::CUTI);
+    }
+
+    public function dinasLuar()
+    {
+        return $this->ketidakhadiran()->where('jenis', CutiAnggota::DINAS_LUAR);
     }
 
     public function isAdmin(): bool
@@ -70,7 +81,7 @@ class Anggota extends Authenticatable
         return $this->role === 'admin';
     }
 
-    /** Periode cuti yang sedang berjalan hari ini (eager load: with('cutiBerjalan')) */
+    /** Periode cuti / dinas luar yang sedang berjalan hari ini (eager load: with('cutiBerjalan')) */
     public function cutiBerjalan()
     {
         $hari = now()->toDateString();
@@ -85,7 +96,7 @@ class Anggota extends Authenticatable
         return $this->status === self::STATUS_NONAKTIF;
     }
 
-    /** Admin mengatur cuti semua anggota; anggota hanya cuti dirinya sendiri */
+    /** Admin mengatur cuti & dinas luar semua anggota; anggota hanya miliknya sendiri */
     public function bolehAturCutiOleh(?self $user): bool
     {
         return $user !== null && ($user->isAdmin() || (int) $user->id === (int) $this->id);
@@ -98,7 +109,9 @@ class Anggota extends Authenticatable
             return ['Nonaktif', 'off', 'Pensiun / mutasi'];
         }
         if ($c = $this->cutiBerjalan) {
-            return ['Cuti', 'cuti', 's.d. ' . $c->selesai->locale('id')->isoFormat('D MMM YYYY')];
+            $j = CutiAnggota::JENIS[$c->jenis] ?? CutiAnggota::JENIS[CutiAnggota::CUTI];
+
+            return [$j['label'], $j['kelas'], 's.d. ' . $c->selesai->locale('id')->isoFormat('D MMM YYYY')];
         }
 
         return ['Aktif', 'ok', null];

@@ -77,7 +77,7 @@
         <section class="agf-sec">
             <header>
                 <span class="agf-ikon akses"><i class="mdi mdi-account-group-outline"></i></span>
-                <div><h6>Petugas</h6><small>Klik kolom untuk memilih; pegawai yang cuti pada tanggal rapat tidak dapat dipilih</small></div>
+                <div><h6>Petugas</h6><small>Klik kolom untuk memilih; pegawai yang cuti / dinas luar pada tanggal rapat tidak dapat dipilih</small></div>
             </header>
 
             {{-- Perekam boleh menyusul selama status Belum Terlaksana; tahap berikutnya wajib --}}

@@ -57,8 +57,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/editAnggota/{id}', [AnggotaController::class, 'editAnggota']);
     Route::post('deleteAnggota/{id}', [AnggotaController::class, 'destroyAnggota']);
 
-    Route::get('/anggota/{id}/cuti', [AnggotaController::class, 'cuti'])->whereNumber('id');
-    Route::post('/anggota/{id}/cuti', [AnggotaController::class, 'storeCuti'])->whereNumber('id');
+    Route::get('/anggota/{id}/{slug}', [AnggotaController::class, 'cuti'])->whereNumber('id')->whereIn('slug', ['cuti', 'dinas-luar']);
+    Route::post('/anggota/{id}/{slug}', [AnggotaController::class, 'storeCuti'])->whereNumber('id')->whereIn('slug', ['cuti', 'dinas-luar']);
     Route::post('/cuti/{id}/hapus', [AnggotaController::class, 'destroyCuti'])->whereNumber('id');
     Route::get('/anggota/tidak-tersedia', [AnggotaController::class, 'tidakTersedia']);
 

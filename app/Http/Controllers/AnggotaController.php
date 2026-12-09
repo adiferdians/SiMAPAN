@@ -140,29 +140,43 @@ class AnggotaController extends Controller
         return $this->deleteById(Anggota::class, $id);
     }
 
-    /* ===================== Jadwal cuti ===================== */
+    /* ===================== Jadwal cuti & dinas luar ===================== */
+    // Rute: /anggota/{id}/cuti dan /anggota/{id}/dinas-luar memakai fitur yang sama (kolom jenis).
 
-    public function cuti($id)
+    private function jenis(string $slug): string
     {
-        $anggota = Anggota::with('cuti')->findOrFail($id);
+        $j = CutiAnggota::jenisDariSlug($slug);
+        abort_unless($j, 404);
+
+        return $j;
+    }
+
+    public function cuti($id, string $slug = 'cuti')
+    {
+        $jenis = $this->jenis($slug);
+        $anggota = Anggota::findOrFail($id);
         abort_unless($anggota->bolehAturCutiOleh(Auth::user()), 403);
 
         $hari = now()->startOfDay();
-        [$berjalan, $riwayat] = $anggota->cuti->partition(fn ($c) => $c->selesai->gte($hari));
+        [$berjalan, $riwayat] = $anggota->ketidakhadiran()->where('jenis', $jenis)->get()->partition(fn ($c) => $c->selesai->gte($hari));
 
         return view('content.anggota.cuti', [
             'anggota'  => $anggota,
+            'jenis'    => $jenis,
+            'info'     => CutiAnggota::JENIS[$jenis],
             'berjalan' => $berjalan->sortBy('mulai')->values(),   // sedang & akan datang
             'riwayat'  => $riwayat->sortByDesc('mulai')->values(), // sudah lewat
             'hari'     => $hari,
         ]);
     }
 
-    public function storeCuti(Request $request, $id)
+    public function storeCuti(Request $request, $id, string $slug = 'cuti')
     {
+        $jenis = $this->jenis($slug);
+        $label = CutiAnggota::JENIS[$jenis]['label'];
         $anggota = Anggota::findOrFail($id);
         if (! $anggota->bolehAturCutiOleh(Auth::user())) {
-            return response()->json(['success' => false, 'messages' => 'Anda hanya dapat mengatur cuti Anda sendiri.'], 403);
+            return response()->json(['success' => false, 'messages' => 'Anda hanya dapat mengatur ' . strtolower($label) . ' Anda sendiri.'], 403);
         }
 
         if ($error = $this->validateJson($request->all(), [
@@ -173,40 +187,48 @@ class AnggotaController extends Controller
             return $error;
         }
 
-        $tumpang = $anggota->cuti()
+        // pegawai tidak bisa cuti dan dinas luar pada hari yang sama
+        $tumpang = $anggota->ketidakhadiran()
             ->whereDate('mulai', '<=', $request->selesai)
             ->whereDate('selesai', '>=', $request->mulai)
-            ->exists();
+            ->first();
         if ($tumpang) {
+            $pesan = "Rentang {$label} bertumpuk dengan " . strtolower($tumpang->label) . ' '
+                . $tumpang->mulai->locale('id')->isoFormat('D MMM') . '–' . $tumpang->selesai->locale('id')->isoFormat('D MMM YYYY') . ' yang sudah tercatat.';
+
             return response()->json([
                 'success' => false,
-                'messages' => 'Rentang cuti bertumpuk dengan cuti lain yang sudah tercatat.',
-                'error' => ['message' => 'Validasi gagal!', 'details' => ['Rentang cuti bertumpuk dengan cuti lain yang sudah tercatat.']],
+                'messages' => $pesan,
+                'error' => ['message' => 'Validasi gagal!', 'details' => [$pesan]],
             ], 422);
         }
 
-        $cuti = $anggota->cuti()->create($request->only(['mulai', 'selesai', 'keterangan']));
+        $cuti = $anggota->ketidakhadiran()->create($request->only(['mulai', 'selesai', 'keterangan']) + ['jenis' => $jenis]);
 
-        return $this->ok('Jadwal cuti disimpan', $cuti, 201);
+        return $this->ok("Jadwal {$label} disimpan", $cuti, 201);
     }
 
     public function destroyCuti($cutiId)
     {
         $cuti = CutiAnggota::with('anggota')->findOrFail($cutiId);
         if (! $cuti->anggota?->bolehAturCutiOleh(Auth::user()) && ! Auth::user()?->isAdmin()) {
-            return response()->json(['success' => false, 'messages' => 'Anda hanya dapat mengatur cuti Anda sendiri.'], 403);
+            return response()->json(['success' => false, 'messages' => 'Anda hanya dapat mengatur jadwal Anda sendiri.'], 403);
         }
 
         return $this->deleteById(CutiAnggota::class, $cutiId);
     }
 
-    /** Nama pegawai yang cuti pada tanggal tertentu (untuk menandai pilihan di form risalah) */
+    /** Pegawai yang cuti / dinas luar pada tanggal tertentu (untuk menandai pilihan di form risalah) */
     public function tidakTersedia(Request $request)
     {
+        $daftar = $request->tgl ? CutiAnggota::padaTanggal($request->tgl)->get(['anggota_id', 'jenis']) : collect();
+
         return response()->json([
-            'tgl'  => $request->tgl,
-            'nama' => CutiAnggota::namaCutiPada($request->tgl),
-            'id'   => $request->tgl ? CutiAnggota::padaTanggal($request->tgl)->pluck('anggota_id')->map(fn ($i) => (string) $i)->values() : [],
+            'tgl'   => $request->tgl,
+            'nama'  => CutiAnggota::namaCutiPada($request->tgl),
+            'id'    => $daftar->pluck('anggota_id')->map(fn ($i) => (string) $i)->unique()->values(),
+            // id => "cuti" / "dinas luar" (label penanda di pilihan petugas)
+            'jenis' => $daftar->mapWithKeys(fn ($c) => [(string) $c->anggota_id => strtolower(CutiAnggota::JENIS[$c->jenis]['label'] ?? 'cuti')]),
         ]);
     }
 }

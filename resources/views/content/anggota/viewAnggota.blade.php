@@ -16,7 +16,7 @@
             <h4>{{ $anggota->nama }}</h4>
             <p>{{ $anggota->jabatan ?: '-' }}</p>
             <div class="ad-badges">
-                <span class="ad-badge {{ $stKelas }}" @if ($stKet) title="{{ $stKet }}" @endif><i class="mdi mdi-circle-medium"></i>{{ $stTeks }}@if ($stKelas === 'cuti') <small>{{ $stKet }}</small>@endif</span>
+                <span class="ad-badge {{ $stKelas }}" @if ($stKet) title="{{ $stKet }}" @endif><i class="mdi mdi-circle-medium"></i>{{ $stTeks }}@if (in_array($stKelas, ['cuti', 'dl'], true)) <small>{{ $stKet }}</small>@endif</span>
                 <span class="ad-badge role"><i class="mdi {{ $anggota->role === 'admin' ? 'mdi-shield-account-outline' : 'mdi-account-outline' }}"></i>{{ ucfirst($anggota->role ?: '-') }}</span>
             </div>
         </div>

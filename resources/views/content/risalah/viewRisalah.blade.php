@@ -176,7 +176,7 @@
             </dl>
 
             <div class="rdp-form agf-form">
-                <small class="agf-bantu">Pegawai yang cuti pada tanggal rapat tidak dapat dipilih.</small>
+                <small class="agf-bantu">Pegawai yang cuti / dinas luar pada tanggal rapat tidak dapat dipilih.</small>
                 @foreach ($peran as $k => [$label, $ikon])
                 @php
                     $wajib = $k === 'perekam' && $perekamWajib;

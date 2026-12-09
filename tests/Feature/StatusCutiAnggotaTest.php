@@ -141,4 +141,36 @@ class StatusCutiAnggotaTest extends TestCase
             $a->fresh()->status, $b->fresh()->status, $c->fresh()->status, $d->fresh()->status,
         ]);
     }
+
+    public function test_dinas_luar_sama_dengan_cuti_dan_tidak_boleh_bertumpuk(): void
+    {
+        $hari = now()->toDateString();
+        $besok = now()->addDay()->toDateString();
+
+        // Budi mencatat dinas luar sendiri; tidak bisa untuk Sari
+        $this->actingAs($this->budi)->get("/anggota/{$this->budi->id}/dinas-luar")->assertOk()->assertSee('Tidak ada dinas luar');
+        $this->actingAs($this->budi)->postJson("/anggota/{$this->budi->id}/dinas-luar", ['mulai' => $hari, 'selesai' => $besok, 'keterangan' => 'Kunker Mataram'])->assertCreated();
+        $this->actingAs($this->budi)->postJson("/anggota/{$this->sari->id}/dinas-luar", ['mulai' => $hari, 'selesai' => $hari])->assertForbidden();
+        $this->assertSame(CutiAnggota::DINAS_LUAR, CutiAnggota::first()->jenis);
+        $this->assertSame(0, $this->budi->cuti()->count());
+        $this->assertSame(1, $this->budi->dinasLuar()->count());
+
+        // cuti pada rentang yang sama ditolak (bertumpuk dengan dinas luar)
+        $this->actingAs($this->budi)->postJson("/anggota/{$this->budi->id}/cuti", ['mulai' => $besok, 'selesai' => $besok])
+            ->assertStatus(422)->assertJsonFragment(['success' => false]);
+
+        // modal cuti tidak menampilkan dinas luar, dan sebaliknya
+        $this->actingAs($this->budi)->get("/anggota/{$this->budi->id}/cuti")->assertOk()->assertDontSee('Kunker Mataram');
+        $this->actingAs($this->budi)->get("/anggota/{$this->budi->id}/dinas-luar")->assertSee('Kunker Mataram')->assertSee('Sedang dinas luar');
+        $this->actingAs($this->budi)->get("/anggota/{$this->budi->id}/lainnya")->assertNotFound();
+
+        // status & penanda
+        $this->assertSame('Dinas Luar', $this->budi->fresh()->penandaStatus()[0]);
+        $this->assertSame('dl', $this->budi->fresh()->penandaStatus()[1]);
+        $this->actingAs($this->admin)->get('/anggota')->assertOk()->assertSee('Dinas Luar')->assertSee('Anggota Risalah');
+        $this->actingAs($this->admin)->getJson('/anggota/tidak-tersedia?tgl=' . $hari)
+            ->assertJsonPath('id', [(string) $this->budi->id])->assertJsonPath('jenis.' . $this->budi->id, 'dinas luar');
+        $this->actingAs($this->admin)->get('/dashboard')->assertSee('1 dinas luar', false);
+        $this->actingAs($this->budi)->get('/profil')->assertSee('Jadwal dinas luar saya');
+    }
 }

@@ -11,22 +11,23 @@
         @endphp
         <div class="col-md-12 grid-margin">
             <div class="row g-3 stat-row">
-                {{-- 1. Pegawai cuti hari ini --}}
+                {{-- 1. Pegawai cuti / dinas luar hari ini --}}
                 <div class="col-sm-6 col-xl-3">
-                    <div class="stat-card cuti" data-href="/anggota" role="link" tabindex="0" aria-label="Pegawai cuti hari ini, buka daftar anggota">
+                    <div class="stat-card cuti" data-href="/anggota" role="link" tabindex="0" aria-label="Pegawai cuti dan dinas luar hari ini, buka daftar Anggota Risalah">
                         <div class="stat-head">
                             <span class="stat-ikon"><i class="mdi mdi-account-clock-outline"></i></span>
-                            <p class="stat-judul">Pegawai Cuti Hari Ini</p>
+                            <p class="stat-judul">Cuti &amp; Dinas Luar Hari Ini</p>
                         </div>
                         <p class="stat-angka">{{ $cuti }} <small>orang</small></p>
-                        <p class="stat-ket">dari {{ $anggota }} pegawai aktif</p>
+                        @php $jmlDl = $cutiList->where('jenis', \App\Models\CutiAnggota::DINAS_LUAR)->count(); @endphp
+                        <p class="stat-ket">{{ $cuti - $jmlDl }} cuti · {{ $jmlDl }} dinas luar · dari {{ $anggota }} pegawai aktif</p>
                         @if ($cuti > 0)
                         <button type="button" class="stat-lihat" aria-expanded="false"><i class="mdi mdi-eye-outline"></i> Lihat nama</button>
                         <div class="stat-pop" role="tooltip">
-                            <strong>Sedang cuti</strong>
+                            <strong>Tidak di kantor</strong>
                             <ul>
                                 @foreach ($cutiList as $c)
-                                <li><span>{{ $c->anggota?->nama }}</span><small>s.d. {{ $c->selesai->locale('id')->isoFormat('D MMM') }}</small></li>
+                                <li><span>{{ $c->anggota?->nama }}</span><small><b class="stat-jenis {{ \App\Models\CutiAnggota::JENIS[$c->jenis]['kelas'] ?? 'cuti' }}">{{ $c->label }}</b> s.d. {{ $c->selesai->locale('id')->isoFormat('D MMM') }}</small></li>
                                 @endforeach
                             </ul>
                         </div>

@@ -58,7 +58,7 @@ class DashboardStatTest extends TestCase
             ->assertViewHas('cuti', 1)->assertViewHas('anggota', 2) // nonaktif tidak dihitung
             ->assertViewHas('akanDatang', 2)->assertViewHas('dalamProses', 3)->assertViewHas('selesai', 2);
 
-        $res->assertSee('Pegawai Cuti Hari Ini')->assertDontSee('Karyawan')
+        $res->assertSee('Cuti &amp; Dinas Luar Hari Ini', false)->assertDontSee('Karyawan')
             ->assertSee('Sari')->assertSee('Risalah Tervalidasi')
             ->assertSee('Berikutnya 23.59 · Komite IV')
             ->assertSee('Perekaman 1')->assertSee('Transkripsi 2')->assertSee('Sementara 0')

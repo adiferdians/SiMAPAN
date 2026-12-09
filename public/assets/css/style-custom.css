@@ -4318,3 +4318,22 @@ input.tp-asli { display: none !important; }
 }
 .up-saran-alkel em.terkait { background: #548f12; border-color: #548f12; color: #fff; }
 .up-saran-kaki { padding: 7px 10px 4px; margin-top: 4px; border-top: 1px solid #eef1ea; font-size: .7rem; color: #8a9384; }
+
+/* =========================================================
+   38. Dinas luar (status sejajar cuti, warna biru)
+   ========================================================= */
+.st-tanda.dl { background: #e8f4fa; color: #0b6a80; border-color: #b9dfeb; }
+.st-tanda.dl .mdi { color: #1592b0; }
+.ad-badge.dl { color: #0b6a80; border-color: #b9dfeb; }
+.ad-badge.dl .mdi { color: #1592b0; }
+.sp-dot.dl { background: #1592b0; }
+.sp-status.dl { color: #0b6a80; background: #e8f4fa; }
+.agp-badge.st-dl { background: #e8f4fa; color: #0b6a80; }
+.agp-cuti-ket.dl { color: #0b6a80; }
+.cuti-wrap.jenis-dl .cuti-list > li > .mdi { color: #1592b0; }
+.cuti-wrap.jenis-dl .cuti-tanda.kini { background: #e8f4fa; color: #0b6a80; }
+.btn-action.btn-outline-dl { color: #1592b0; border-color: #9fd3e3; }
+.btn-action.btn-outline-dl:hover { background: #1592b0; border-color: #1592b0; color: #fff; }
+.stat-jenis { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 999px; font-size: .62rem; font-weight: 700; }
+.stat-jenis.cuti { background: #fff6dc; color: #8a6100; }
+.stat-jenis.dl { background: #e8f4fa; color: #0b6a80; }

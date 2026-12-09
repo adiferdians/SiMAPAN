@@ -136,7 +136,7 @@
                             <span><i class="mdi mdi-account-off-outline"></i>Nonaktif</span>
                         </label>
                     </div>
-                    <small class="agf-bantu">Nonaktif = pensiun / mutasi; tidak muncul di form jadwal. Cuti dicatat lewat tombol cuti.</small>
+                    <small class="agf-bantu">Nonaktif = pensiun / mutasi; tidak muncul di form jadwal. Cuti dan dinas luar dicatat lewat tombolnya di daftar Anggota Risalah.</small>
                 </div>
                 <div class="agf-field">
                     <label>Role</label>

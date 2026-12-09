@@ -16,7 +16,7 @@ class IndexController extends Controller
         $hari = Carbon::today();
         $batas30 = $hari->copy()->subDays(30)->toDateString();
 
-        // Pegawai aktif yang sedang cuti hari ini (nama + sampai kapan)
+        // Pegawai aktif yang sedang cuti / dinas luar hari ini (nama + jenis + sampai kapan)
         $cutiList = CutiAnggota::padaTanggal($hari)
             ->whereHas('anggota', fn ($q) => $q->where('status', Anggota::STATUS_AKTIF))
             ->with('anggota:id,nama')

@@ -42,13 +42,13 @@
                     <i class="mdi {{ $user->isAdmin() ? 'mdi-shield-crown-outline' : 'mdi-account-outline' }}"></i>{{ $user->isAdmin() ? 'Admin' : 'Anggota' }}
                 </span>
                 <span class="agp-badge st-{{ $stKelas }}" @if ($stKet) title="{{ $stKet }}" @endif>
-                    <i class="mdi {{ ['ok' => 'mdi-check-circle-outline', 'cuti' => 'mdi-beach', 'off' => 'mdi-account-off-outline'][$stKelas] }}"></i>{{ $stTeks }}
+                    <i class="mdi {{ ['ok' => 'mdi-check-circle-outline', 'cuti' => 'mdi-beach', 'dl' => 'mdi-briefcase-outline', 'off' => 'mdi-account-off-outline'][$stKelas] }}"></i>{{ $stTeks }}
                 </span>
             </div>
-            @if ($stKelas === 'cuti')
-            <p class="agp-cuti-ket"><i class="mdi mdi-calendar-clock-outline"></i> Cuti {{ $stKet }}</p>
+            @if (in_array($stKelas, ['cuti', 'dl'], true))
+            <p class="agp-cuti-ket {{ $stKelas }}"><i class="mdi mdi-calendar-clock-outline"></i> {{ $stTeks }} {{ $stKet }}</p>
             @elseif ($cutiBerikut)
-            <p class="agp-cuti-ket nanti"><i class="mdi mdi-calendar-arrow-right"></i> Cuti berikutnya {{ $cutiBerikut->mulai->locale('id')->isoFormat('D MMM YYYY') }}</p>
+            <p class="agp-cuti-ket nanti"><i class="mdi mdi-calendar-arrow-right"></i> {{ $cutiBerikut->label }} berikutnya {{ $cutiBerikut->mulai->locale('id')->isoFormat('D MMM YYYY') }}</p>
             @endif
 
             <div class="agp-unggah" id="agpUnggah">
@@ -62,6 +62,7 @@
 
             <div class="agp-aksi">
                 <a href="javascript:void(0)" id="agpCuti"><i class="mdi mdi-calendar-remove-outline"></i><span>Jadwal cuti saya</span><i class="mdi mdi-chevron-right"></i></a>
+                <a href="javascript:void(0)" id="agpDinasLuar"><i class="mdi mdi-briefcase-outline"></i><span>Jadwal dinas luar saya</span><i class="mdi mdi-chevron-right"></i></a>
                 <a href="/ubahPassword"><i class="mdi mdi-lock-reset"></i><span>Ubah password</span><i class="mdi mdi-chevron-right"></i></a>
             </div>
             <p class="agp-meta">Bergabung {{ $user->created_at?->locale('id')->isoFormat('D MMM YYYY') ?? '—' }} · diperbarui {{ $user->updated_at?->locale('id')->diffForHumans() ?? '—' }}</p>
@@ -166,7 +167,7 @@
                                 <label class="agf-opsi"><input type="radio" name="status_lihat" value="aktif" disabled @checked(!$user->isNonaktif())><span><i class="mdi mdi-check-circle-outline"></i>Aktif</span></label>
                                 <label class="agf-opsi off"><input type="radio" name="status_lihat" value="nonaktif" disabled @checked($user->isNonaktif())><span><i class="mdi mdi-account-off-outline"></i>Nonaktif</span></label>
                             </div>
-                            <small class="agf-bantu">Cuti dicatat lewat <a href="javascript:void(0)" class="agp-link-cuti">Jadwal cuti saya</a>.</small>
+                            <small class="agf-bantu">Cuti dan dinas luar dicatat lewat <a href="javascript:void(0)" class="agp-link-cuti">Jadwal cuti saya</a> / <a href="javascript:void(0)" class="agp-link-dl">Jadwal dinas luar saya</a>.</small>
                         </div>
                         <div class="agf-field">
                             <label>Role</label>
@@ -267,15 +268,16 @@
         .on('dragleave dragend drop', e => { e.preventDefault(); $('#agpUnggah').removeClass('seret'); })
         .on('drop', e => setFoto(e.originalEvent.dataTransfer?.files?.[0]));
 
-    // ---- Jadwal cuti (modal yang sama dengan menu Anggota) ----
-    $('#agpCuti, .agp-link-cuti').on('click', function() {
-        axios.get('/anggota/' + id + '/cuti').then(res => {
-            $('.modal-title').html('Jadwal Cuti');
+    // ---- Jadwal cuti / dinas luar (modal yang sama dengan menu Anggota Risalah) ----
+    $('#agpCuti, .agp-link-cuti, #agpDinasLuar, .agp-link-dl').on('click', function() {
+        const dl = this.id === 'agpDinasLuar' || this.classList.contains('agp-link-dl');
+        axios.get('/anggota/' + id + '/' + (dl ? 'dinas-luar' : 'cuti')).then(res => {
+            $('.modal-title').html(dl ? 'Jadwal Dinas Luar' : 'Jadwal Cuti');
             $('.modal-body').html(res.data);
             window.cutiBerubah = false;
             $('#myModal').one('hidden.bs.modal', () => window.cutiBerubah && location.reload());
             $('#myModal').modal('show');
-        }).catch(() => Swal.fire({ icon: 'error', title: 'Gagal memuat', text: 'Jadwal cuti tidak dapat dibuka.' }));
+        }).catch(() => Swal.fire({ icon: 'error', title: 'Gagal memuat', text: 'Jadwal tidak dapat dibuka.' }));
     });
 
     // ---- Kembalikan ke data awal ----

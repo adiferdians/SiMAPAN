@@ -311,11 +311,12 @@ class RisalahController extends Controller
             }
         }
 
-        $idCuti = CutiAnggota::padaTanggal($tgl)->pluck('anggota_id')->map(fn ($i) => (int) $i)->all();
+        $tidakHadir = CutiAnggota::padaTanggal($tgl)->get(['anggota_id', 'jenis'])
+            ->mapWithKeys(fn ($c) => [(int) $c->anggota_id => strtolower(CutiAnggota::JENIS[$c->jenis]['label'] ?? 'cuti')]);
         foreach ($petugas as $orang) {
             foreach ($orang as $o) {
-                if ($o['id'] && in_array((int) $o['id'], $idCuti, true)) {
-                    $pesan[] = "{$o['nama']} sedang cuti pada tanggal tersebut.";
+                if ($o['id'] && isset($tidakHadir[(int) $o['id']])) {
+                    $pesan[] = "{$o['nama']} sedang {$tidakHadir[(int) $o['id']]} pada tanggal tersebut.";
                 }
             }
         }

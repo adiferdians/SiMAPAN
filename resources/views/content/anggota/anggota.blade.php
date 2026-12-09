@@ -1,4 +1,5 @@
  @extends('layout.master')
+ @section('Pendukung', 'active')
  @section('Anggota', 'active')
  @section('title', 'Anggota Risalah')
  @section('content')
@@ -9,7 +10,7 @@
              <div class="card">
                  <div class="card-body table-title">
                      <div class="judul">
-                         <h3 class="font-weight-bold">Data Anggota</h3>
+                         <h3 class="font-weight-bold">Data Anggota Risalah</h3>
                      </div>
                      <div>
                          <button type="button" id="addAnggota" class="btn btn-info"><i class="mdi mdi-account-plus"></i> Input Data</button>
@@ -59,7 +60,7 @@
                                      <td>
                                          <span class="st-tanda {{ $stKelas }}" @if ($stKet) title="{{ $stKet }}" @endif>
                                              <i class="mdi mdi-circle-medium"></i>{{ $stTeks }}
-                                             @if ($stKelas === 'cuti')<small>{{ $stKet }}</small>@endif
+                                             @if (in_array($stKelas, ['cuti', 'dl'], true))<small>{{ $stKet }}</small>@endif
                                          </span>
                                      </td>
                                      <td style="display: flex; justify-content: center;">
@@ -68,6 +69,7 @@
                                          @endif
                                          @if ($item->bolehAturCutiOleh(auth()->user()))
                                          <button type="button" class="btn btn-action btn-outline-warning" onclick="cutiAnggota({{$item->id}})" title="Jadwal cuti" aria-label="Jadwal cuti"><i class="mdi mdi-calendar-remove-outline"></i></button>
+                                         <button type="button" class="btn btn-action btn-outline-dl" onclick="dinasLuarAnggota({{$item->id}})" title="Jadwal dinas luar" aria-label="Jadwal dinas luar"><i class="mdi mdi-briefcase-outline"></i></button>
                                          @endif
                                          <button type="button" class="btn btn-action btn-outline-secondary" onclick="viewAnggota({{$item->id}})" title="Lihat detail" aria-label="Lihat detail"><i class="mdi mdi-book-open-variant"></i></button>
                                          @if (auth()->user()?->role === 'admin')
@@ -129,6 +131,19 @@
          axios.get('/anggota/' + id + '/cuti')
              .then(function(response) {
                  $('.modal-title').html("Jadwal Cuti");
+                 $('.modal-body').html(response.data);
+                 window.cutiBerubah = false;
+                 // Penanda status di tabel diperbarui setelah modal ditutup bila ada perubahan
+                 $('#myModal').one('hidden.bs.modal', () => window.cutiBerubah && location.reload());
+                 $('#myModal').modal('show');
+             })
+             .catch(function(error) {
+                 console.log(error);
+             });
+     }     function dinasLuarAnggota(id) {
+         axios.get('/anggota/' + id + '/dinas-luar')
+             .then(function(response) {
+                 $('.modal-title').html("Jadwal Dinas Luar");
                  $('.modal-body').html(response.data);
                  window.cutiBerubah = false;
                  // Penanda status di tabel diperbarui setelah modal ditutup bila ada perubahan
