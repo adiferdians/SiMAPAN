@@ -11,7 +11,7 @@
                 <div class="card-body table-title">
                     <div class="judul">
                         <h3 class="font-weight-bold">Data Anggota DPD</h3>
-                        <h5 class="font-weight-bold">Sumber nama pimpinan, kehadiran, dan pembicara rapat · {{ $total }} anggota</h5>
+                        <h5 class="font-weight-bold">Sumber nama pimpinan, kehadiran, dan pembicara rapat · {{ $total }} anggota{{ $tahun ? ' · keanggotaan alkel TS ' . $tahun : '' }}</h5>
                     </div>
                     @if ($admin)
                     <div>
@@ -28,18 +28,31 @@
             <div class="card">
                 <div class="card-body">
                     <form method="GET" action="/anggota-dpd" class="d-flex flex-wrap gap-2 mb-3">
-                        <input type="search" name="cari" value="{{ $cari }}" class="form-control input-filter" placeholder="Cari nama, provinsi, atau keterangan…" style="flex: 1 1 280px;" aria-label="Cari anggota DPD">
+                        <input type="search" name="cari" value="{{ $cari }}" class="form-control input-filter" placeholder="Cari nama, no anggota, atau provinsi…" style="flex: 1 1 260px;" aria-label="Cari anggota DPD">
+                        <select name="alkel" class="form-select input-filter" style="flex: 0 1 220px;" aria-label="Alat kelengkapan" onchange="this.form.submit()">
+                            <option value="">Semua alat kelengkapan</option>
+                            @foreach ($alkel as $k)<option value="{{ $k->id }}" @selected($pilihAlkel?->id === $k->id)>{{ $k->nama }}{{ $k->singkatan ? ' (' . $k->singkatan . ')' : '' }}</option>@endforeach
+                        </select>
+                        @if (count($daftarTahun) > 1)
+                        <select name="ts" class="form-select input-filter" style="flex: 0 1 150px;" aria-label="Tahun sidang" onchange="this.form.submit()">
+                            @foreach ($daftarTahun as $t)<option value="{{ $t }}" @selected($t === $tahun)>TS {{ $t }}</option>@endforeach
+                        </select>
+                        @endif
                         <button type="submit" class="btn btn-outline-info btn-filter"><i class="mdi mdi-magnify"></i> Cari</button>
-                        @if ($cari !== '')<a href="/anggota-dpd" class="btn btn-outline-primary btn-filter"><i class="mdi mdi-undo-variant"></i> Reset</a>@endif
+                        @if ($cari !== '' || $pilihAlkel)<a href="/anggota-dpd" class="btn btn-outline-primary btn-filter"><i class="mdi mdi-undo-variant"></i> Reset</a>@endif
                     </form>
+                    @if ($pilihAlkel)
+                    <p class="dpd-ringkas"><b>{{ $pilihAlkel->nama }}</b> · TS {{ $tahun }} · {{ $data->total() }} anggota</p>
+                    @endif
                     <div class="table-responsive">
                         <table class="table table-striped table-borderless">
                             <thead>
                                 <tr>
                                     <th>No</th>
+                                    <th>No Anggota</th>
                                     <th>Nama &amp; gelar</th>
                                     <th>Provinsi</th>
-                                    <th>Keterangan</th>
+                                    <th>Alat kelengkapan @if ($tahun)<small class="dpd-ts">TS {{ $tahun }}</small>@endif</th>
                                     <th class="text-center">Status</th>
                                     @if ($admin)<th class="text-end">Aksi</th>@endif
                                 </tr>
@@ -48,9 +61,18 @@
                                 @forelse ($data as $a)
                                 <tr>
                                     <td>{{ $data->firstItem() + $loop->index }}</td>
-                                    <td class="table-text"><strong>{{ $a->nama }}</strong></td>
+                                    <td class="dpd-no">{{ $a->no_anggota ?: '–' }}</td>
+                                    <td class="table-text"><strong>{{ $a->nama }}</strong>@if ($a->keterangan)<small class="d-block text-muted">{{ $a->keterangan }}</small>@endif</td>
                                     <td>{{ $a->provinsi ?: '–' }}</td>
-                                    <td>{{ $a->keterangan ?: '–' }}</td>
+                                    <td>
+                                        <div class="dpd-alkel">
+                                            @forelse ($a->alkel->sortBy(fn ($k) => $k->urut) as $k)
+                                            <span class="dpd-alkel-tag{{ $k->pivot->jabatan !== 'Anggota' ? ' jabat' : '' }}" title="{{ $k->nama }} · {{ $k->pivot->jabatan }}">{{ $k->label }}@if ($k->pivot->jabatan !== 'Anggota')<small>{{ $k->pivot->jabatan }}</small>@endif</span>
+                                            @empty
+                                            <span class="text-muted">–</span>
+                                            @endforelse
+                                        </div>
+                                    </td>
                                     <td class="text-center"><span class="rs-status {{ $a->aktif ? 'validasi' : 'belum' }}">{{ $a->aktif ? 'Aktif' : 'Nonaktif' }}</span></td>
                                     @if ($admin)
                                     <td style="display: flex; justify-content: flex-end;">
@@ -61,10 +83,10 @@
                                 </tr>
                                 @empty
                                 <tr class="table-empty-row">
-                                    <td colspan="{{ $admin ? 6 : 5 }}">
+                                    <td colspan="{{ $admin ? 7 : 6 }}">
                                         <div class="table-empty">
                                             <i class="mdi mdi-account-search-outline"></i>
-                                            <p>{{ $cari !== '' ? 'Tidak ada anggota yang cocok.' : 'Belum ada data Anggota DPD. Tambahkan satu per satu atau impor dari Excel.' }}</p>
+                                            <p>{{ $cari !== '' || $pilihAlkel ? 'Tidak ada anggota yang cocok.' : 'Belum ada data Anggota DPD. Tambahkan satu per satu atau impor dari Excel.' }}</p>
                                         </div>
                                     </td>
                                 </tr>
@@ -90,7 +112,7 @@
         });
     }
     $('#tambahDpd').on('click', () => bukaModalDpd('/create-anggota-dpd', 'Tambah Anggota DPD'));
-    $('#imporDpd').on('click', () => bukaModalDpd('/impor-anggota-dpd', 'Impor Anggota DPD dari Excel'));
+    $('#imporDpd').on('click', () => bukaModalDpd('/impor-anggota-dpd', 'Impor Anggota & Alat Kelengkapan dari Excel'));
     function ubahDpd(id) { bukaModalDpd('/edit-anggota-dpd/' + id, 'Ubah Anggota DPD'); }
     function hapusDpd(id) {
         Swal.fire({ title: 'Hapus anggota ini?', text: 'Nama yang sudah tercatat di daftar pembicara tetap tersimpan sebagai teks.', icon: 'warning',

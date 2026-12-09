@@ -12,7 +12,12 @@ class UnitKerja extends Model
 
     protected $table = 'unit_kerjas';
 
-    protected $fillable = ['nama', 'deskripsi'];
+    protected $fillable = ['nama', 'deskripsi', 'alat_kelengkapan_id'];
+
+    public function alatKelengkapan()
+    {
+        return $this->belongsTo(AlatKelengkapan::class);
+    }
 
     protected static function booted(): void
     {

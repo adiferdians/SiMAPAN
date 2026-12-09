@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AlatKelengkapan;
 use App\Models\AnggotaDpd;
 use App\Models\Risalah;
 use App\Models\UrutanPembicara;
@@ -152,6 +153,15 @@ class UrutanPembicaraController extends Controller
 
         $u->fill(DokumenUrutanPembicara::dariRisalah($r) + ['risalah_id' => $r->id, 'diubah_oleh' => Auth::user()->nama]);
         $u->waktu_mulai = $this->jam($u->waktu_mulai);
+        // pimpinan masih kosong → isi Ketua & Wakil alkel penyelenggara (otomatis tercatat hadir)
+        if (! $u->pimpinan && ($alkel = $this->alkelRisalah($r))) {
+            $pimpinan = collect($alkel->susunan($u->tahun_sidang)['anggota'])->where('jabatan', '!=', 'Anggota')
+                ->map(fn ($a) => ['id' => $a['id'], 'nama' => $a['nama']])->values();
+            if ($pimpinan->isNotEmpty()) {
+                $u->pimpinan = $pimpinan->all();
+                $u->kehadiran = collect($u->kehadiran ?? [])->concat($pimpinan)->unique(fn ($o) => $o['id'] ?? 'nama:' . mb_strtolower($o['nama']))->values()->all();
+            }
+        }
         $u->save();
 
         return response()->json($this->dataJson($u->fresh()));
@@ -308,7 +318,7 @@ class UrutanPembicaraController extends Controller
         $u->loadMissing(['baris', 'risalah', 'pembuat:id,nama']);
         $dpd = AnggotaDpd::where('aktif', true)
             ->orWhereIn('id', collect($u->pimpinan)->merge($u->kehadiran ?? [])->pluck('id')->filter())
-            ->orderBy('nama')->get(['id', 'nama', 'provinsi', 'keterangan']);
+            ->orderBy('nama')->get(['id', 'no_anggota', 'nama', 'provinsi', 'keterangan']);
 
         return [
             'kunci'     => $u->kunci,
@@ -335,11 +345,33 @@ class UrutanPembicaraController extends Controller
             ] : null,
             'baris'      => $u->exists ? $u->baris->map(fn ($b) => $this->barisJson($b))->values() : [],
             'dpd'        => $dpd,
+            'alkel'      => $this->alkelJson($u),
             'narasumber' => $this->saranNarasumber($u->tgl?->toDateString()),
             'diperbarui' => $u->updated_at?->toIso8601String(),
             'oleh'       => $u->diubah_oleh,
             'pembuat'    => $u->pembuat?->nama,
         ];
+    }
+
+    /** Alkel penyelenggara rapat: dari unit kerja risalah (tautan master, lalu kecocokan nama) */
+    private function alkelRisalah(?Risalah $r): ?AlatKelengkapan
+    {
+        if (! $r) {
+            return null;
+        }
+
+        return $r->unitKerja?->alatKelengkapan ?? AlatKelengkapan::untukNamaUnit($r->unit_kerja);
+    }
+
+    private function alkelJson(UrutanPembicara $u): ?array
+    {
+        $a = $this->alkelRisalah($u->risalah);
+        if (! $a) {
+            return null;
+        }
+        $s = $a->susunan($u->tahun_sidang);
+
+        return $s['anggota'] ? ['id' => $a->id, 'nama' => $a->nama, 'label' => $a->label] + $s : null;
     }
 
     private function saranNarasumber(?string $tgl): array

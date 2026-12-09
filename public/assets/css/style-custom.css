@@ -4243,3 +4243,49 @@ input.tp-asli { display: none !important; }
     background: #548f12; border-color: #548f12; color: #fff;
     box-shadow: 0 4px 10px rgba(84, 143, 18, 0.3);
 }
+
+/* =========================================================
+   37. Anggota DPD: no anggota + alat kelengkapan
+   ========================================================= */
+.dpd-no { font-variant-numeric: tabular-nums; font-weight: 600; color: #4a5543; white-space: nowrap; }
+.dpd-ts { display: block; font-weight: 500; font-size: .7rem; color: #8a9384; text-transform: none; letter-spacing: 0; }
+.dpd-ringkas { margin: -4px 0 10px; font-size: .82rem; color: #5b6655; }
+.dpd-alkel { display: flex; flex-wrap: wrap; gap: 4px; max-width: 360px; }
+.dpd-alkel-tag {
+    display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 8px; border-radius: 999px;
+    background: #f1f5ec; border: 1px solid #e1e9d8; color: #3f5a24; font-size: .72rem; font-weight: 700; white-space: nowrap;
+}
+.dpd-alkel-tag small { font-size: .66rem; font-weight: 600; color: #6b7b5d; }
+.dpd-alkel-tag.jabat { background: #548f12; border-color: #548f12; color: #fff; }
+.dpd-alkel-tag.jabat small { color: #e6f2d8; }
+.agf-baris.dpd-baris-no { grid-template-columns: 150px minmax(0, 1fr); }
+.dpd-alkel-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.dpd-alkel-pilih {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 6px 6px 6px 10px;
+    border: 1px solid #e3e9dc; border-radius: 10px; background: #fbfcfa; font-size: .8rem; font-weight: 600; color: #2b3524; cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+.dpd-alkel-pilih > span { flex: 1 1 auto; min-width: 0; }
+.dpd-alkel-pilih small { color: #8a9384; font-weight: 700; margin-left: 2px; }
+.dpd-alkel-pilih select {
+    flex: 0 0 150px; width: 150px; height: 30px; border: 1px solid #e1e7da; border-radius: 8px; background: #fff; font-size: .76rem; padding: 0 6px; color: #4a5543;
+}
+.dpd-alkel-pilih.aktif { border-color: #9cc66b; background: #f1f7e9; }
+.dpd-alkel-pilih.aktif select { border-color: #9cc66b; color: #2f5508; font-weight: 700; }
+@media (max-width: 575.98px) {
+    .agf-baris.dpd-baris-no { grid-template-columns: 1fr; }
+    .dpd-alkel-pilih select { flex-basis: 120px; width: 120px; }
+}
+
+/* Urutan pembicara: alkel penyelenggara di bawah kehadiran */
+.up-alkel {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px;
+    padding: 6px 8px; border-radius: 10px; background: #f4f8ee; border: 1px dashed #cfe0b9; font-size: .74rem; color: #4a5a39;
+}
+.up-alkel .mdi { color: #548f12; }
+.up-alkel-aksi { display: flex; flex-wrap: wrap; gap: 4px; }
+.up-alkel-aksi button {
+    border: 1px solid #cfe0b9; background: #fff; color: #3f6e0c; border-radius: 8px; padding: 2px 8px; font-size: .72rem; font-weight: 700;
+}
+.up-alkel-aksi button:hover { background: #548f12; border-color: #548f12; color: #fff; }
+.up-alkel-aksi button:hover .mdi { color: #fff; }

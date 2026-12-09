@@ -1,13 +1,15 @@
 <div class="agf-form" id="formImporDpd">
-    <p class="export-desc mb-2">
-        Baris pertama berisi judul kolom: <b>Nama</b> (wajib, lengkap dengan gelar), <b>Provinsi</b> dan <b>Keterangan</b> (opsional).
-        Nama yang sudah ada dilewati. Format .xlsx / .xls / .csv, maks. 5 MB.
-    </p>
+    <div class="export-desc mb-2">
+        <p class="mb-1"><b>Keanggotaan alat kelengkapan</b> — 1 baris = 1 anggota pada 1 alkel. Kolom: <b>No Anggota</b>, <b>Nama</b>, <b>Provinsi</b>, <b>Alat Kelengkapan</b> (nama/singkatan, mis. Komite I, PPUU, Panmus), <b>Jabatan</b> (kosong = Anggota), <b>Tahun Sidang</b> (mis. 2026-2027).
+        Susunan alkel pada tahun sidang yang ada di file <u>menggantikan</u> susunan lama; tahun sidang lain tidak berubah.</p>
+        <p class="mb-0"><b>Daftar anggota saja</b> — cukup kolom <b>Nama</b> (+ No Anggota, Provinsi, Keterangan opsional).
+        Anggota dicocokkan lewat No Anggota lalu nama. Bila ada baris yang salah, tidak ada data yang disimpan. Format .xlsx / .xls / .csv, maks. 5 MB.</p>
+    </div>
     <label class="imp-zona" for="dpdFile" tabindex="0">
         <input type="file" id="dpdFile" accept=".xlsx,.xls,.csv" hidden>
         <i class="mdi mdi-file-excel-outline"></i>
         <span class="imp-zona-judul" id="dpdFileNama">Klik untuk memilih file</span>
-        <span class="imp-zona-sub">Nama · Provinsi · Keterangan</span>
+        <span class="imp-zona-sub">No Anggota · Nama · Provinsi · Alat Kelengkapan · Jabatan · Tahun Sidang</span>
     </label>
     <div class="btn-modal">
         <button type="button" class="btn agf-btn-batal" id="cancle">Batal</button>
@@ -27,7 +29,7 @@
             const $b = $(this).prop('disabled', true).html('<i class="mdi mdi-loading mdi-spin"></i> Mengimpor…');
             axios.post('/anggota-dpd/impor', fd)
                 .then(({ data }) => Swal.fire({ icon: 'success', title: 'Impor selesai', text: data.message }).then(() => location.reload()))
-                .catch(err => { $b.prop('disabled', false).html('<i class="mdi mdi-database-import-outline"></i> Impor'); Swal.fire({ icon: 'error', title: 'Gagal', text: err.response?.data?.messages || 'File tidak dapat diimpor.' }); });
+                .catch(err => { $b.prop('disabled', false).html('<i class="mdi mdi-database-import-outline"></i> Impor'); Swal.fire({ icon: 'error', title: 'Impor dibatalkan', text: err.response?.data?.messages || 'File tidak dapat diimpor.' }); });
         });
         $('#cancle').on('click', () => $('#myModal').modal('hide'));
     })();

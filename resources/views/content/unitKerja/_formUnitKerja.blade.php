@@ -33,6 +33,18 @@
         </div>
 
         <div class="agf-field">
+            <label for="alkelUnit">Alat kelengkapan</label>
+            <div class="agf-input">
+                <i class="mdi mdi-sitemap-outline"></i>
+                <select id="alkelUnit">
+                    <option value="">— bukan alat kelengkapan —</option>
+                    @foreach ($alkel ?? [] as $k)<option value="{{ $k->id }}" @selected($u?->alat_kelengkapan_id === $k->id)>{{ $k->nama }}{{ $k->singkatan ? ' (' . $k->singkatan . ')' : '' }}</option>@endforeach
+                </select>
+            </div>
+            <small class="agf-bantu">Dipakai untuk menyarankan pimpinan &amp; anggota saat mencatat Daftar Urut Pembicara rapat unit ini.</small>
+        </div>
+
+        <div class="agf-field">
             <label for="deskripsi">Deskripsi <b>*</b> <span class="agf-hitung" id="deskripsiHitung"></span></label>
             <div class="agf-input agf-area">
                 <i class="mdi mdi-text-box-outline"></i>
@@ -55,7 +67,7 @@
         $f.on('input', 'input, textarea', function() { $(this).closest('.agf-field').removeClass('salah'); });
 
         $('#store').on('click', function() {
-            const data = { nama: $('#nama').val().trim(), deskripsi: $('#deskripsi').val().trim() };
+            const data = { nama: $('#nama').val().trim(), deskripsi: $('#deskripsi').val().trim(), alat_kelengkapan_id: $('#alkelUnit').val() || null };
             if (id) data.id = id;
             const kosong = ['nama', 'deskripsi'].filter(k => !data[k]);
             kosong.forEach(k => $('#' + k).closest('.agf-field').addClass('salah'));

@@ -38,6 +38,9 @@
                                      <th>
                                          <h5 class="th-text">Deskripsi</h5>
                                      </th>
+                                     <th>
+                                         <h5 class="th-text">Alat kelengkapan</h5>
+                                     </th>
                                      <th class="text-end">Aksi</th>
                                  </tr>
                              </thead>
@@ -47,6 +50,7 @@
                                      <td class="font-weight-bold">{{ $unit->firstItem() + $loop->index }}</td>
                                      <td class="font-weight-bold">{{$item->nama}}</td>
                                      <td class="font-weight-bold">{{$item->deskripsi}}</td>
+                                     <td>@if ($item->alatKelengkapan)<span class="dpd-alkel-tag">{{ $item->alatKelengkapan->label }}</span>@else<span class="text-muted">–</span>@endif</td>
                                      @if (auth()->user()?->role === 'admin')
                                      <td style="display: flex; justify-content: center;">
                                          <button type="button" class="btn btn-action btn-outline-info" onclick="editRuangRapat({{$item->id}})" title="Ubah" aria-label="Ubah"><i class="mdi mdi-pencil"></i></button>
@@ -56,7 +60,7 @@
                                  </tr>
                                  @empty
                                  <tr class="table-empty-row">
-                                     <td colspan="4">
+                                     <td colspan="5">
                                          <div class="table-empty">
                                              <i class="mdi mdi-database-off-outline"></i>
                                              <p>Belum ada data unit kerja.</p>

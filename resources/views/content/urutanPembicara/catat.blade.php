@@ -62,7 +62,7 @@
         {{-- ===== Kepala rapat ===== --}}
         <section class="up-kotak up-kepala" aria-labelledby="upJudulKepala">
             <div class="up-kotak-head up-kepala-head">
-                <h2 id="upJudulKepala">Kepala rapat</h2>
+                <h2 id="upJudulKepala">Header Rapat</h2>
                 @if ($boleh)
                 <button type="button" class="btn up-btn-teks up-ambil" id="upAmbilBtn" aria-expanded="false" aria-controls="upAmbil"><i class="mdi mdi-database-import-outline"></i> Ambil dari risalah</button>
                 @endif
@@ -78,7 +78,7 @@
                     <input type="search" id="upAmbilQ" placeholder="Cari rapat / unit / tempat (semua tanggal)">
                 </div>
                 <ul class="up-ambil-daftar" id="upAmbilDaftar" aria-label="Pilihan rapat"></ul>
-                <small class="up-catatan">Kepala rapat terisi otomatis dari data risalah dan tetap bisa diubah. Rapat dadakan tanpa jadwal: cukup isi kolom di bawah.</small>
+                <small class="up-catatan">Header rapat terisi otomatis dari data risalah dan tetap bisa diubah. Rapat dadakan tanpa jadwal: cukup isi kolom di bawah.</small>
             </div>
             @endif
 
@@ -145,6 +145,7 @@
                 <div class="up-field">
                     <label class="up-label" for="upKehadiranCari">Kehadiran anggota <small id="upHadirHitung"></small></label>
                     <div class="up-pilih" id="upKehadiran" data-kunci="kehadiran"></div>
+                    <div class="up-alkel d-none" id="upAlkel"></div>
                 </div>
                 <div class="up-field">
                     <label class="up-label" for="upPerekam">Perekam <small>(tanda tangan)</small></label>
@@ -242,6 +243,8 @@
     window.addEventListener('beforeunload', e => { if (antrean.length) { e.preventDefault(); e.returnValue = ''; } });
     function terapkan(d) {
         st.kepala = d.kepala; st.baris = d.baris; st.narasumber = d.narasumber; st.risalah = d.risalah;
+        data.alkel = d.alkel; if (d.dpd) data.dpd = d.dpd;
+        saranDpd();
         if (d.tersimpan) st.tersimpan = true;
         isiKepala(); gambar();
     }
@@ -254,6 +257,7 @@
         const opsi = [];
         const tambah = (n, label) => { if (n && !nama.has(n.toLowerCase())) { nama.add(n.toLowerCase()); opsi.push(`<option value="${esc(n)}">${esc(label || '')}</option>`); } };
         [...st.kepala.pimpinan, ...st.kepala.kehadiran].forEach(o => tambah(o.nama, 'hadir'));
+        (data.alkel?.anggota || []).forEach(a => tambah(a.nama, data.alkel.label + ' · ' + a.jabatan));
         data.dpd.forEach(a => tambah(a.nama, a.provinsi || 'Anggota DPD'));
         (st.narasumber || []).forEach(n => tambah(n, 'narasumber hari ini'));
         st.baris.filter(b => !b.anggota_dpd_id).forEach(b => tambah(b.nama, 'narasumber'));
@@ -413,7 +417,29 @@
         $('#upTautan').html(st.risalah
             ? `<i class="mdi mdi-link-variant"></i> Terhubung ke risalah: <b>${esc(st.risalah.label)}</b>`
             : '<i class="mdi mdi-link-variant-off"></i> Tidak terhubung ke risalah');
-        gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran();
+        gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran(); infoAlkel();
+    }
+    // Saran nama di isian pimpinan/kehadiran: anggota alkel penyelenggara dulu, lalu seluruh Anggota DPD
+    function saranDpd() {
+        if (!BOLEH) return;
+        const ada = new Set(), opsi = [];
+        const tambah = (n, label) => { const k = n.toLowerCase(); if (!ada.has(k)) { ada.add(k); opsi.push(`<option value="${esc(n)}">${esc(label || '')}</option>`); } };
+        (data.alkel?.anggota || []).forEach(a => tambah(a.nama, data.alkel.label + ' · ' + a.jabatan));
+        data.dpd.forEach(a => tambah(a.nama, [a.no_anggota, a.provinsi].filter(Boolean).join(' · ')));
+        $('#upSaranDpd').remove();
+        $('body').append(`<datalist id="upSaranDpd">${opsi.join('')}</datalist>`);
+    }
+    // Ringkasan alkel penyelenggara + tombol isi pimpinan / tandai semua hadir
+    const samaOrang = (a, b) => (a.id && b.id && +a.id === +b.id) || a.nama.toLowerCase() === b.nama.toLowerCase();
+    function infoAlkel() {
+        const al = data.alkel;
+        if (!al) return $('#upAlkel').addClass('d-none').empty();
+        const pimp = al.anggota.filter(a => a.jabatan !== 'Anggota');
+        const belumHadir = al.anggota.filter(a => !st.kepala.kehadiran.some(o => samaOrang(o, a))).length;
+        const tombol = !BOLEH ? '' :
+            (pimp.length && !st.kepala.pimpinan.length ? `<button type="button" data-aksi="pimpinan"><i class="mdi mdi-star-outline"></i> Isi pimpinan ${esc(al.label)}</button>` : '') +
+            (belumHadir ? `<button type="button" data-aksi="hadir"><i class="mdi mdi-account-multiple-check-outline"></i> Tandai ${belumHadir === al.anggota.length ? 'semua' : belumHadir} anggota hadir</button>` : '');
+        $('#upAlkel').removeClass('d-none').html(`<span><i class="mdi mdi-sitemap-outline"></i> ${esc(al.nama)} · TS ${esc(al.tahun_sidang)} · ${al.anggota.length} anggota</span>${tombol ? `<span class="up-alkel-aksi">${tombol}</span>` : ''}`);
     }
     let tundaKepala;
     function simpanKepala(segera) {
@@ -430,7 +456,15 @@
         segera ? kirim() : (tundaKepala = setTimeout(kirim, 700));
     }
     if (BOLEH) {
-        $('body').append(`<datalist id="upSaranDpd">${data.dpd.map(a => `<option value="${esc(a.nama)}">${esc(a.provinsi || '')}</option>`).join('')}</datalist>`);
+        saranDpd();
+        $('#upAlkel').on('click', 'button[data-aksi]', function() {
+            const al = data.alkel; if (!al) return;
+            const masuk = (daftar, a) => { if (!daftar.some(o => samaOrang(o, a))) daftar.push({ id: a.id, nama: a.nama }); };
+            if ($(this).data('aksi') === 'pimpinan') al.anggota.filter(a => a.jabatan !== 'Anggota').forEach(a => { masuk(st.kepala.pimpinan, a); masuk(st.kepala.kehadiran, a); });
+            else al.anggota.forEach(a => masuk(st.kepala.kehadiran, a));
+            gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran(); infoAlkel();
+            simpanKepala(true);
+        });
         $('.up-form').on('input', 'input[data-k], textarea[data-k]', () => simpanKepala(false))
             .on('change', 'input[data-k], textarea[data-k], input[name="upSifat"]', () => simpanKepala(true));
         $('#upTgl').on('change', function() {
@@ -448,7 +482,7 @@
             if (!st.kepala[kunci].some(sama)) st.kepala[kunci].push(o);
             if (kunci === 'pimpinan' && !st.kepala.kehadiran.some(sama)) st.kepala.kehadiran.push(o);
             const id = this.id;
-            gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran();
+            gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran(); infoAlkel();
             $('#' + id).trigger('focus');
             simpanKepala(true);
         }).on('change', 'input', function() {
@@ -456,7 +490,7 @@
         }).on('click', 'button[data-i]', function() {
             const kunci = $(this).closest('.up-pilih').data('kunci');
             st.kepala[kunci].splice($(this).data('i'), 1);
-            gambarPilih(kunci); cepat(); saran();
+            gambarPilih(kunci); cepat(); saran(); infoAlkel();
             simpanKepala(true);
         });
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AlatKelengkapan;
 use App\Models\UnitKerja;
 use Illuminate\Http\Request;
 
@@ -10,13 +11,13 @@ class UnitKerjaController extends Controller
     public function index()
     {
         return view('content.unitKerja.unitKerja', [
-            'unit' => UnitKerja::orderBy('id')->paginate(10),
+            'unit' => UnitKerja::with('alatKelengkapan')->orderBy('id')->paginate(10),
         ]);
     }
 
     public function createUnitKerja()
     {
-        return view('content.unitKerja.createUnitKerja');
+        return view('content.unitKerja.createUnitKerja', ['alkel' => AlatKelengkapan::orderBy('urut')->get()]);
     }
 
     public function storeUnitKerja(Request $request)
@@ -24,11 +25,12 @@ class UnitKerjaController extends Controller
         if ($error = $this->validateJson($request->all(), [
             'nama'      => 'required',
             'deskripsi' => 'required',
+            'alat_kelengkapan_id' => 'nullable|integer|exists:alat_kelengkapans,id',
         ])) {
             return $error;
         }
 
-        $data = $request->only(['nama', 'deskripsi']);
+        $data = $request->only(['nama', 'deskripsi']) + ['alat_kelengkapan_id' => $request->alat_kelengkapan_id ?: null];
 
         try {
             $request->id
@@ -44,7 +46,8 @@ class UnitKerjaController extends Controller
     public function editUnitKerja($id)
     {
         return view('content.unitKerja.updateUnitKerja', [
-            'unit' => UnitKerja::findOrFail($id),
+            'unit'  => UnitKerja::findOrFail($id),
+            'alkel' => AlatKelengkapan::orderBy('urut')->get(),
         ]);
     }
 
