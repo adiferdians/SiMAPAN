@@ -62,7 +62,7 @@
                                 <tr>
                                     <td>{{ $data->firstItem() + $loop->index }}</td>
                                     <td class="dpd-no">{{ $a->no_anggota ?: '–' }}</td>
-                                    <td class="table-text"><strong>{{ $a->nama }}</strong>@if ($a->keterangan)<small class="d-block text-muted">{{ $a->keterangan }}</small>@endif</td>
+                                    <td class="table-text dpd-nama"><strong>{!! nl2br(e(wordwrap($a->nama, 40, "\n"))) !!}</strong>@if ($a->keterangan)<small class="d-block text-muted">{{ $a->keterangan }}</small>@endif</td>
                                     <td>{{ $a->provinsi ?: '–' }}</td>
                                     <td>
                                         <div class="dpd-alkel">

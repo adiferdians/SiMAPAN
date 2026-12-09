@@ -46,14 +46,13 @@
                 <div class="up-sisip d-none" id="upSisip"><i class="mdi mdi-arrow-collapse-down"></i> <span></span> <button type="button" id="upSisipBatal">Batal</button></div>
                 <div class="up-tambah-baris">
                     <label class="visually-hidden" for="upNama">Nama pembicara</label>
-                    <input type="text" id="upNama" list="upSaran" placeholder="Ketik nama pembicara / narasumber, lalu Enter…" maxlength="500">
+                    <input type="text" id="upNama" data-saran="pembicara" placeholder="Ketik nama pembicara / narasumber, lalu Enter…" maxlength="500">
                     <label class="visually-hidden" for="upKet">Keterangan</label>
                     <input type="text" id="upKet" placeholder="Ket. (mis. OFF MIC)" maxlength="255">
                     <button type="submit" class="btn up-btn-utama"><i class="mdi mdi-plus"></i> Tambah</button>
                 </div>
             </form>
             @endif
-            <datalist id="upSaran"></datalist>
 
             <ol class="up-daftar-baris" id="upBaris" aria-label="Urutan pembicara"></ol>
             <p class="up-kosong" id="upKosong">Belum ada pembicara. @if ($boleh)Klik nama di atas atau ketik nama lalu tekan Enter.@endif</p>
@@ -252,17 +251,8 @@
     $(document).on('click', '.up-unduh.disabled', e => e.preventDefault());
 
     // ===================== Daftar pembicara =====================
-    function saran() {
-        const nama = new Set();
-        const opsi = [];
-        const tambah = (n, label) => { if (n && !nama.has(n.toLowerCase())) { nama.add(n.toLowerCase()); opsi.push(`<option value="${esc(n)}">${esc(label || '')}</option>`); } };
-        [...st.kepala.pimpinan, ...st.kepala.kehadiran].forEach(o => tambah(o.nama, 'hadir'));
-        (data.alkel?.anggota || []).forEach(a => tambah(a.nama, data.alkel.label + ' · ' + a.jabatan));
-        data.dpd.forEach(a => tambah(a.nama, a.provinsi || 'Anggota DPD'));
-        (st.narasumber || []).forEach(n => tambah(n, 'narasumber hari ini'));
-        st.baris.filter(b => !b.anggota_dpd_id).forEach(b => tambah(b.nama, 'narasumber'));
-        $('#upSaran').html(opsi.join(''));
-    }
+    // rekomendasi nama sekarang lewat popup (#upSaranPop); dipanggil ulang saat data berubah
+    function saran() { if (sAktif) gambarSaran(); }
     function cepat() {
         if (!BOLEH) return;
         const urut = [...st.kepala.pimpinan.map(o => ({ ...o, pimpinan: true })), ...st.kepala.kehadiran];
@@ -286,7 +276,7 @@
             $ol.append(`<li class="up-baris${sisip ? ' sisip' : ''}" data-kunci="${esc(b.kunci)}" ${BOLEH ? 'draggable="true"' : ''}>
                 <span class="up-no">${i + 1}.</span>
                 ${BOLEH ? '<span class="up-grip" title="Seret untuk memindah" aria-hidden="true"><i class="mdi mdi-drag-vertical"></i></span>' : ''}
-                <input type="text" class="up-nama-isi" value="${esc(b.nama)}" title="${esc(b.nama)}" list="upSaran" maxlength="500" aria-label="Nama pembicara no. ${i + 1}" ${BOLEH ? '' : 'readonly'}>
+                <input type="text" class="up-nama-isi" value="${esc(b.nama)}" title="${esc(b.nama)}" data-saran="baris" maxlength="500" aria-label="Nama pembicara no. ${i + 1}" ${BOLEH ? '' : 'readonly'}>
                 <input type="text" class="up-ket-isi" value="${esc(b.keterangan || '')}" maxlength="255" placeholder="${BOLEH ? 'ket.' : ''}" aria-label="Keterangan no. ${i + 1}" ${BOLEH ? '' : 'readonly'}>
                 <span class="up-jam" title="Jam dicatat">${b.jam ? esc(b.jam.replace(':', '.')) : ''}</span>
                 ${BOLEH ? `<span class="up-aksi-baris">
@@ -400,13 +390,142 @@
           });
     }
 
+    // ===================== Rekomendasi nama =====================
+    // Tanpa ketikan: hanya anggota alkel penyelenggara (+ hadir/narasumber untuk pembicara).
+    // Saat mengetik (≥2 huruf): ditambah Anggota DPD lain yang cocok, jadi nama di luar alkel tetap bisa dipilih.
+    const $saranPop = $('<div class="up-saran" id="upSaranPop" role="listbox" hidden></div>').appendTo('body');
+    let sAktif = null; // { inp, item: [], idx }
+    const teksCari = a => `${a.nama} ${a.provinsi || ''} ${a.no_anggota || ''}`.toLowerCase();
+    const cocokQ = (teks, q) => q.split(/\s+/).every(t => teks.includes(t));
+    const sudahHadir = o => [...st.kepala.pimpinan, ...st.kepala.kehadiran].some(x => samaOrang(x, o));
+    function kumpulSaran(inp) {
+        const mode = inp.dataset.saran;
+        const q = inp.value.trim().toLowerCase().replace(/\s+/g, ' ');
+        const al = data.alkel;
+        const terkait = new Set((al?.anggota || []).map(a => +a.id));
+        const sudah = mode === 'pimpinan' ? st.kepala.pimpinan : mode === 'kehadiran' ? st.kepala.kehadiran : [];
+        const dipakai = o => sudah.some(x => samaOrang(x, o));
+        const dpd = id => data.dpd.find(a => +a.id === +id);
+        const grup = [];
+        if (al) {
+            let isi = al.anggota.map(x => ({ ...(dpd(x.id) || { id: x.id, nama: x.nama, alkel: [] }), jabatan: x.jabatan }))
+                .filter(a => !dipakai(a) && (!q || cocokQ(teksCari(a), q)));
+            if (mode === 'pembicara' || mode === 'baris') isi = [...isi.filter(sudahHadir), ...isi.filter(a => !sudahHadir(a))];
+            if (isi.length) grup.push({ judul: `Anggota ${al.label} · TS ${al.tahun_sidang}`, isi });
+        } else if ((mode === 'pembicara' || mode === 'baris') && !q) {
+            const isi = [...st.kepala.pimpinan, ...st.kepala.kehadiran].filter((o, i, arr) => arr.findIndex(x => samaOrang(x, o)) === i)
+                .map(o => (o.id && dpd(o.id)) || { id: o.id, nama: o.nama, alkel: [] });
+            if (isi.length) grup.push({ judul: 'Hadir di rapat ini', isi });
+        }
+        if (q.length >= 2) {
+            const isi = data.dpd.filter(a => !terkait.has(+a.id) && !dipakai(a) && cocokQ(teksCari(a), q)).slice(0, 8);
+            if (isi.length) grup.push({ judul: al ? 'Anggota DPD lainnya' : 'Anggota DPD', isi });
+        }
+        if (mode === 'pembicara' || mode === 'baris') {
+            const nama = [...new Set([...(st.narasumber || []), ...st.baris.filter(b => !b.anggota_dpd_id).map(b => b.nama)])]
+                .filter(n => !q || n.toLowerCase().includes(q)).slice(0, 5);
+            if (nama.length) grup.push({ judul: 'Narasumber', isi: nama.map(n => ({ id: null, nama: n, narasumber: true })) });
+        }
+        return { grup, q, adaAlkel: !!al };
+    }
+    function gambarSaran() {
+        if (!sAktif) return;
+        const { grup, q, adaAlkel } = kumpulSaran(sAktif.inp);
+        const al = data.alkel;
+        sAktif.item = grup.flatMap(g => g.isi);
+        if (sAktif.idx >= sAktif.item.length) sAktif.idx = sAktif.item.length - 1;
+        let n = 0;
+        const baris = a => {
+            const i = n++;
+            const tag = a.narasumber ? '<em>Narasumber</em>'
+                : (a.alkel || []).length ? a.alkel.map(k => `<em class="${al && +k.id === +al.id ? 'terkait' : ''}">${esc(k.label)}${k.jabatan && k.jabatan !== 'Anggota' ? ' · ' + esc(k.jabatan) : ''}</em>`).join('')
+                : '<em>Anggota DPD</em>';
+            const hadir = (sAktif.inp.dataset.saran === 'pembicara' || sAktif.inp.dataset.saran === 'baris') && !a.narasumber && sudahHadir(a) ? '<i class="up-saran-hadir">hadir</i>' : '';
+            return `<button type="button" class="up-saran-item${i === sAktif.idx ? ' aktif' : ''}" data-i="${i}" role="option">
+                <span class="up-saran-nama"><b>${esc(a.nama)}</b>${a.provinsi ? ` <span>(${esc(a.provinsi)})</span>` : ''}${hadir}</span>
+                <span class="up-saran-alkel">${tag}</span></button>`;
+        };
+        const kaki = !q ? (adaAlkel ? 'Ketik nama untuk mencari anggota di luar ' + esc(al.label) : 'Ketik nama untuk mencari Anggota DPD')
+            : (sAktif.item.length ? '↑↓ pilih · Enter tambahkan · Esc ketik bebas' : 'Tidak ada yang cocok — Enter untuk memakai nama yang diketik');
+        $saranPop.html(grup.map(g => `<div class="up-saran-judul">${esc(g.judul)}</div>${g.isi.map(baris).join('')}`).join('') + `<div class="up-saran-kaki">${kaki}</div>`);
+        posisiSaran();
+        const akt = $saranPop.find('.aktif')[0];
+        if (akt) akt.scrollIntoView({ block: 'nearest' });
+    }
+    function posisiSaran() {
+        if (!sAktif) return;
+        const r = sAktif.inp.getBoundingClientRect(), p = $saranPop[0];
+        if (!r.width) return tutupSaran();
+        const w = Math.max(r.width, 340);
+        p.style.width = w + 'px';
+        p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+        const bawah = innerHeight - r.bottom, tinggi = Math.min(p.scrollHeight, 360);
+        p.style.maxHeight = Math.max(160, Math.min(360, (bawah < tinggi + 12 && r.top > bawah) ? r.top - 16 : bawah - 16)) + 'px';
+        p.style.top = ((bawah < tinggi + 12 && r.top > bawah) ? r.top - Math.min(tinggi, parseFloat(p.style.maxHeight)) - 6 : r.bottom + 6) + 'px';
+    }
+    function bukaSaran(inp) {
+        if (!BOLEH || inp.readOnly) return;
+        sAktif = { inp, item: [], idx: -1 };
+        $saranPop.prop('hidden', false);
+        gambarSaran();
+    }
+    function tutupSaran() { sAktif = null; $saranPop.prop('hidden', true).empty(); }
+    function pilihSaran(i) {
+        const a = sAktif?.item[i];
+        if (!a) return;
+        const inp = sAktif.inp, mode = inp.dataset.saran;
+        tutupSaran();
+        if (mode === 'pembicara') {
+            tambah(a.nama, a.id || null, $('#upKet').val());
+            $('#upNama').val('').trigger('focus');
+            $('#upKet').val('');
+            bukaSaran($('#upNama')[0]);
+        } else if (mode === 'baris') {
+            inp.value = a.nama;
+            $(inp).trigger('change');
+        } else {
+            inp.value = a.nama;
+            $(inp).trigger($.Event('keydown', { key: 'Enter' }));
+        }
+    }
+    if (BOLEH) {
+        $(document).on('focusin', 'input[data-saran]', function() { bukaSaran(this); })
+            .on('input', 'input[data-saran]', function() {
+                if (!sAktif || sAktif.inp !== this) return bukaSaran(this);
+                sAktif.idx = this.value.trim() ? 0 : -1;
+                gambarSaran();
+            })
+            .on('focusout', 'input[data-saran]', function() { setTimeout(() => { if (sAktif && sAktif.inp === this && document.activeElement !== this) tutupSaran(); }, 120); });
+        $saranPop.on('mousedown', e => e.preventDefault()).on('click', '.up-saran-item', function() { pilihSaran(+$(this).data('i')); });
+        // ditangkap lebih dulu (capture) supaya Enter memilih saran, bukan langsung menambah teks ketikan
+        document.addEventListener('keydown', function(e) {
+            if (!sAktif || e.target !== sAktif.inp) return;
+            const n = sAktif.item.length;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                if (!n) return;
+                e.preventDefault();
+                sAktif.idx = (sAktif.idx + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+                gambarSaran();
+            } else if (e.key === 'Enter' && sAktif.idx >= 0 && n) {
+                e.preventDefault(); e.stopImmediatePropagation();
+                pilihSaran(sAktif.idx);
+            } else if (e.key === 'Escape') {
+                sAktif.idx = -1; $saranPop.prop('hidden', true);
+                sAktif = null;
+                e.stopPropagation();
+            }
+        }, true);
+        $(window).on('resize', posisiSaran);
+        document.addEventListener('scroll', e => { if (sAktif && !$saranPop[0].contains(e.target)) posisiSaran(); }, true);
+    }
+
     // ===================== Kepala rapat =====================
     const ISI_PILIH = { pimpinan: '#upPimpinan', kehadiran: '#upKehadiran' };
     function gambarPilih(kunci) {
         const daftar = st.kepala[kunci];
         const idCari = kunci === 'pimpinan' ? 'upPimpinanCari' : 'upKehadiranCari';
         $(ISI_PILIH[kunci]).html(`<ol class="up-pilih-isi">${daftar.map((o, i) => `<li><span>${esc(o.nama)}</span>${BOLEH ? `<button type="button" data-i="${i}" aria-label="Hapus ${esc(o.nama)}"><i class="mdi mdi-close"></i></button>` : ''}</li>`).join('') || (BOLEH ? '' : '<li class="kosong">-</li>')}</ol>
-            ${BOLEH ? `<input type="text" id="${idCari}" list="upSaranDpd" placeholder="Ketik nama anggota, Enter…" maxlength="255">` : ''}`);
+            ${BOLEH ? `<input type="text" id="${idCari}" data-saran="${kunci}" autocomplete="off" placeholder="Ketik nama anggota, Enter…" maxlength="255">` : ''}`);
         if (kunci === 'kehadiran') $('#upHadirHitung').text(daftar.length ? daftar.length + ' orang' : '');
     }
     function isiKepala() {
@@ -419,16 +538,7 @@
             : '<i class="mdi mdi-link-variant-off"></i> Tidak terhubung ke risalah');
         gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran(); infoAlkel();
     }
-    // Saran nama di isian pimpinan/kehadiran: anggota alkel penyelenggara dulu, lalu seluruh Anggota DPD
-    function saranDpd() {
-        if (!BOLEH) return;
-        const ada = new Set(), opsi = [];
-        const tambah = (n, label) => { const k = n.toLowerCase(); if (!ada.has(k)) { ada.add(k); opsi.push(`<option value="${esc(n)}">${esc(label || '')}</option>`); } };
-        (data.alkel?.anggota || []).forEach(a => tambah(a.nama, data.alkel.label + ' · ' + a.jabatan));
-        data.dpd.forEach(a => tambah(a.nama, [a.no_anggota, a.provinsi].filter(Boolean).join(' · ')));
-        $('#upSaranDpd').remove();
-        $('body').append(`<datalist id="upSaranDpd">${opsi.join('')}</datalist>`);
-    }
+    function saranDpd() { if (sAktif) gambarSaran(); }
     // Ringkasan alkel penyelenggara + tombol isi pimpinan / tandai semua hadir
     const samaOrang = (a, b) => (a.id && b.id && +a.id === +b.id) || a.nama.toLowerCase() === b.nama.toLowerCase();
     function infoAlkel() {
@@ -485,8 +595,6 @@
             gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran(); infoAlkel();
             $('#' + id).trigger('focus');
             simpanKepala(true);
-        }).on('change', 'input', function() {
-            if (cocokDpd(this.value)) $(this).trigger($.Event('keydown', { key: 'Enter' }));
         }).on('click', 'button[data-i]', function() {
             const kunci = $(this).closest('.up-pilih').data('kunci');
             st.kepala[kunci].splice($(this).data('i'), 1);

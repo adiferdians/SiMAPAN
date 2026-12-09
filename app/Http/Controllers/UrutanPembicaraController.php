@@ -316,9 +316,17 @@ class UrutanPembicaraController extends Controller
     private function dataJson(UrutanPembicara $u): array
     {
         $u->loadMissing(['baris', 'risalah', 'pembuat:id,nama']);
+        // tahun sidang dokumen (bila ada datanya), selain itu tahun terbaru — untuk label alkel tiap anggota
+        $ts = AlatKelengkapan::normalTahun($u->tahun_sidang);
+        $ts = $ts && DB::table('anggota_alkel')->where('tahun_sidang', $ts)->exists() ? $ts : AlatKelengkapan::tahunTerbaru();
         $dpd = AnggotaDpd::where('aktif', true)
             ->orWhereIn('id', collect($u->pimpinan)->merge($u->kehadiran ?? [])->pluck('id')->filter())
-            ->orderBy('nama')->get(['id', 'no_anggota', 'nama', 'provinsi', 'keterangan']);
+            ->with(['alkel' => fn ($q) => $q->where('anggota_alkel.tahun_sidang', $ts)])
+            ->orderBy('nama')->get(['id', 'no_anggota', 'nama', 'provinsi', 'keterangan'])
+            ->map(fn ($a) => [
+                'id' => $a->id, 'no_anggota' => $a->no_anggota, 'nama' => $a->nama, 'provinsi' => $a->provinsi,
+                'alkel' => $a->alkel->sortBy('urut')->map(fn ($k) => ['id' => $k->id, 'label' => $k->label, 'jabatan' => $k->pivot->jabatan])->values(),
+            ]);
 
         return [
             'kunci'     => $u->kunci,
