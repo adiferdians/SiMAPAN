@@ -138,7 +138,7 @@ class PenyelesaianRisalahTest extends TestCase
         $this->actingAs($this->tika)->get("/viewRisalah/{$r->id}")->assertOk()
             ->assertSee('id="rpValidator"', false)->assertSee('<option value="' . $this->lain->id . '" selected', false);
         $this->actingAs($this->buat(['nama' => 'Tamu']))->get("/viewRisalah/{$r->id}")->assertOk()
-            ->assertDontSee('id="rpValidator"', false)->assertSee('Lain Sekali')->assertSee('Divalidasi 29 Nov 2026');
+            ->assertDontSee('id="rpValidator"', false)->assertSee('Lain Sekali')->assertSee('29 Nov 2026');
     }
 
     public function test_riwayat_status_urut_kiri_ke_kanan(): void
@@ -162,7 +162,7 @@ class PenyelesaianRisalahTest extends TestCase
             ->assertSee('id="rpDurasi"', false)->assertSee('value="2026-11-25"', false)->assertSee('2 jam 15 menit');
         // bukan petugas: hanya baca
         $this->actingAs($this->lain)->get("/viewRisalah/{$r->id}")->assertOk()
-            ->assertDontSee('id="rpDurasi"', false)->assertSee('25 November 2026')->assertSee('2 jam 15 menit');
+            ->assertDontSee('id="rpDurasi"', false)->assertSee('25 Nov 2026')->assertSee('2 jam 15 menit');
 
         // tidak tampil di daftar risalah, jadwal, maupun data tabel jadwal
         $this->actingAs($this->admin)->get('/risalah')->assertOk()->assertDontSee('2 jam 15 menit')->assertDontSee('Tanggal validasi');

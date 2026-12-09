@@ -152,7 +152,7 @@ class FiturBaruTest extends TestCase
         $this->assertSame('Perekaman', $logs[1]->status_baru);
         $this->assertSame('Admin Risalah', $logs[1]->nama_pengubah);
 
-        $this->asAdmin()->get('/viewRisalah/' . $r->id)->assertOk()->assertSee('Riwayat Status')->assertSee('Perekaman');
+        $this->asAdmin()->get('/viewRisalah/' . $r->id)->assertOk()->assertSee('Riwayat status')->assertSee('Perekaman');
     }
 
     // ---------- 15. Lampiran hasil risalah ----------

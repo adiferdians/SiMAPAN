@@ -24,6 +24,8 @@ class ImporRisalahTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // status "Belum Terlaksana" vs "Perekaman" bergantung pada tanggal hari ini
+        \Illuminate\Support\Carbon::setTestNow('2026-12-01 08:00:00');
         foreach (['Arif Rahman', 'Muhammad Ovan', 'Vica Amelia', 'Bani Saputra', 'Wiwid Widya', 'Fajar Nugroho', 'Fajar Setiawan', 'Erine Damayanti'] as $i => $n) {
             DB::table('anggotas')->insert(['nama' => $n, 'nip' => "9{$i}", 'telepon' => '0', 'status' => 'aktif', 'role' => 'anggota', 'jk' => 'L',
                 'pangkat_golongan' => '-', 'jabatan' => '-', 'email' => "x{$i}@t.id", 'password' => 'x', 'created_at' => now(), 'updated_at' => now()]);

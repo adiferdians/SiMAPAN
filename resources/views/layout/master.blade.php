@@ -176,6 +176,12 @@
                             <span class="menu-title">Jadwal</span>
                         </a>
                     </li>
+                    <li class="nav-item @yield('Pembicara')">
+                        <a class="nav-link" href="/urutan-pembicara" title="Urutan Pembicara">
+                            <i class="mdi mdi-account-voice menu-icon"></i>
+                            <span class="menu-title">Urutan Pembicara</span>
+                        </a>
+                    </li>
                     <li class="nav-item @yield('Anggota')">
                         <a class="nav-link" href="/anggota">
                             <i class="mdi mdi-account-multiple-outline menu-icon"></i>
@@ -194,6 +200,7 @@
                             <ul class="nav flex-column sub-menu">
                                 <li class="nav-item @yield('Unit')"><a class="nav-link" href="/unit-kerja">Unit Kerja</a></li>
                                 <li class="nav-item @yield('Ruang')"><a class="nav-link" href="/ruang-rapat">Ruang Rapat</a></li>
+                                <li class="nav-item @yield('AnggotaDpd')"><a class="nav-link" href="/anggota-dpd">Anggota DPD</a></li>
                             </ul>
                         </div>
                     </li>
@@ -208,6 +215,12 @@
                         <a class="nav-link" href="/ruang-rapat" title="Ruang Rapat">
                             <i class="mdi mdi-map-marker-outline menu-icon"></i>
                             <span class="menu-title">Ruang Rapat</span>
+                        </a>
+                    </li>
+                    <li class="nav-item @yield('AnggotaDpd') menu-standalone-sub">
+                        <a class="nav-link" href="/anggota-dpd" title="Anggota DPD">
+                            <i class="mdi mdi-account-tie-outline menu-icon"></i>
+                            <span class="menu-title">Anggota DPD</span>
                         </a>
                     </li>
                     @if (auth()->user()?->role === 'admin')
@@ -296,8 +309,8 @@
 
             // Skeleton modal: modal langsung terbuka dengan kerangka konten selama isi
             // form/detail dimuat dari server, lalu diganti isi asli (dipasang oleh view).
-            const MODAL_URL = /^\/?(createRisalah|editRisalah|viewRisalah|exportRisalah|imporRisalah|createAnggota|editAnggota|viewAnggota|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|viewMasaSidang|anggota\/\d+\/cuti)(\/|\?|$)/;
-            const SMALL_URL = /^\/?(viewAnggota|anggota\/\d+\/cuti|exportRisalah|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|viewMasaSidang)(\/|\?|$)/;
+            const MODAL_URL = /^\/?(createRisalah|editRisalah|exportRisalah|imporRisalah|createAnggota|editAnggota|viewAnggota|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|create-anggota-dpd|edit-anggota-dpd|impor-anggota-dpd|viewMasaSidang|anggota\/\d+\/cuti)(\/|\?|$)/;
+            const SMALL_URL = /^\/?(create-anggota-dpd|edit-anggota-dpd|impor-anggota-dpd|viewAnggota|anggota\/\d+\/cuti|exportRisalah|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|viewMasaSidang)(\/|\?|$)/;
             const skeletonHtml = (rows) => '<div class="modal-skeleton" aria-hidden="true">' +
                 Array.from({ length: rows }, () => '<div class="sk-field"><span class="sk sk-label"></span><span class="sk sk-input"></span></div>').join('') +
                 '</div>';
@@ -549,9 +562,10 @@
             };
 
             // ===== Tandai petugas yang cuti pada tanggal terpilih =====
-            const PETUGAS_SEL = '#perekam, #perekam_1, #perekam_2, #transkrip, #editor';
-            const tandaiCuti = (tgl) => {
-                const $sel = $('#myModal').find(PETUGAS_SEL);
+            // scope: '#myModal' (form tambah/ubah) atau '#rdp' (panel detail risalah)
+            const PETUGAS_SEL = '#perekam, #perekam_1, #perekam_2, #transkrip, #editor, #rd_perekam, #rd_transkrip, #rd_editor';
+            const tandaiCuti = (tgl, scope = '#myModal') => {
+                const $sel = $(scope).find(PETUGAS_SEL);
                 if (!$sel.length) return;
                 const reset = () => $sel.find('option').each(function() {
                     const asli = this.dataset.label;
@@ -570,7 +584,9 @@
                     });
                 }).catch(() => {});
             };
+            window.tandaiCuti = tandaiCuti;
             $(document).on('change', '#myModal #tgl', function() { tandaiCuti(this.value); });
+            $(document).on('change', '#rdp #rd_tgl', function() { tandaiCuti(this.value, '#rdp'); });
             new MutationObserver(() => {
                 const t = document.querySelector('#myModal #tgl');
                 if (t && !t.dataset.cutiCek) { t.dataset.cutiCek = '1'; tandaiCuti(t.value); }

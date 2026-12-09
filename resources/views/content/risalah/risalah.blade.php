@@ -129,6 +129,8 @@
                     <div class="table-responsive">
                         <table class="table table-striped table-borderless w-100" style="width: 100% !important;">
                             @php
+                            $admin = (bool) auth()->user()?->isAdmin();
+                            $kelasStatus = ['Belum Terlaksana' => 'belum', 'Perekaman' => 'rekam', 'Transkripsi' => 'transkrip', 'Risalah Sementara' => 'sementara', 'Risalah Validasi' => 'validasi'];
                             $sortLink = function ($kolom, $label) use ($sort, $dir) {
                             $aktif = $sort === $kolom;
                             $arah = $aktif && $dir === 'asc' ? 'desc' : 'asc';
@@ -140,110 +142,90 @@
                             @endphp
                             <thead>
                                 <tr>
-                                    <th>Aksi</th>
+                                    <th class="rs-no">No</th>
                                     <th>{!! $sortLink('tgl', 'Tanggal') !!}</th>
-                                    <th>{!! $sortLink('jam', 'Jam') !!}</th>
-                                    <th>{!! $sortLink('perekam_1', 'Perekam') !!}</th>
                                     <th>{!! $sortLink('rapat', 'Rapat') !!}</th>
-                                    <th>{!! $sortLink('unit_kerja', 'Unit Kerja') !!}</th>
+                                    <th class="rs-perekam">{!! $sortLink('perekam_1', 'Perekam') !!}</th>
                                     <th class="center">{!! $sortLink('status', 'Status') !!}</th>
+                                    @if ($admin)<th class="rs-kol-aksi"><span class="visually-hidden">Aksi</span></th>@endif
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($risalah as $item)
                                 @php
-                                // Pemetaan warna status yang ringkas
-                                $btnStatusClass = [
-                                'Risalah Validasi' => 'btn-outline-success',
-                                'Risalah Sementara' => 'btn-outline-info',
-                                'Transkripsi' => 'btn-outline-warning',
-                                'Perekaman' => 'btn-outline-primary',
-                                ][$item->status] ?? 'btn-outline-secondary';
-
-                                // Format pesan WA
-                                $tglFormatted = \Carbon\Carbon::parse($item->tgl)->locale('id')->isoFormat('dddd, DD MMM YYYY');
-                                $perekamText = $item->perekam_1 . ($item->perekam_2 ? ', '.$item->perekam_2 : '');
                                 $waMessage = "Teman-teman, menginformasikan kegiatan Perekaman *{$item->rapat}* pada:\n\n"
-                                . "Hari/Tgl : {$tglFormatted}\n"
-                                . "Perekam : {$perekamText}\n"
+                                . 'Hari/Tgl : ' . \Carbon\Carbon::parse($item->tgl)->locale('id')->isoFormat('dddd, DD MMM YYYY') . "\n"
+                                . 'Perekam : ' . $item->perekam_1 . ($item->perekam_2 ? ', ' . $item->perekam_2 : '') . "\n"
                                 . "Pukul : {$item->jam} WIB s.d. Selesai.\n"
-                                . "Tempat : Ruang Rapat {$item->tempat} {$item->nama_gedung}\n\n"
+                                . "Tempat : {$item->tempat}\n\n"
                                 . "Agenda :\n" . strip_tags($item->agenda);
                                 @endphp
-                                <tr>
-                                    {{-- Aksi Menu --}}
-                                    <td class="text-center align-middle">
-                                        <div class="d-flex justify-content-center align-items-center">
-                                            <button type="button" class="btn btn-action btn-outline-primary mr-2"
-                                                onclick="editRisalah({{ $item->id }})" title="Edit">
-                                                <i class="mdi mdi-pencil-outline"></i>
-                                            </button>
-
-                                            <div class="dropdown" style="position: relative !important;">
-                                                <button class="btn btn-action btn-outline-secondary" type="button" title="Menu aksi" aria-label="Menu aksi"
-                                                    data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-haspopup="true" aria-expanded="false">
-                                                    <i class="mdi mdi-dots-vertical"></i>
-                                                </button>
-
-                                                <div class="dropdown-menu dm-risalah shadow-sm">
-                                                    <a class="dropdown-item" href="javascript:void(0)" onclick="viewRisalah({{ $item->id }})">
-                                                        <i class="mdi mdi-eye-outline mr-2 text-secondary"></i> Detail &amp; Hasil Risalah
-                                                    </a>
-
-                                                    @if(auth()->user()?->role === 'admin')
-                                                    <a class="dropdown-item" target="_blank" href="https://api.whatsapp.com/send?text={{ urlencode($waMessage) }}">
-                                                        <i class="mdi mdi-share-variant-outline mr-2 text-success"></i> Bagikan
-                                                    </a>
-                                                    <div class="dropdown-divider"></div>
-                                                    <a class="dropdown-item text-danger" href="javascript:void(0)" onclick="deleteRisalah({{ $item->id }})">
-                                                        <i class="mdi mdi-delete-outline mr-2"></i> Hapus
-                                                    </a>
-                                                    @endif
-                                                </div>
-                                            </div>
-                                        </div>
+                                {{-- Klik baris = buka panel detail; ⋮ = aksi cepat (admin) --}}
+                                <tr class="rs-baris" data-id="{{ $item->id }}" tabindex="0" aria-label="Buka detail {{ $item->rapat }}, {{ $item->unit_kerja }}">
+                                    {{-- nomor berlanjut antarhalaman (halaman 2 mulai dari 11, dst.) --}}
+                                    <td class="rs-no" data-label="No">{{ $risalah->firstItem() + $loop->index }}</td>
+                                    <td class="table-text rs-tgl" data-label="Tanggal">
+                                        <strong>{{ \Carbon\Carbon::parse($item->tgl)->locale('id')->isoFormat('ddd, DD MMM') }}</strong>
+                                        <small>{{ substr((string) $item->jam, 0, 5) }}</small>
                                     </td>
-
-                                    <td class="table-text">
-                                        {{ \Carbon\Carbon::parse($item->tgl)->locale('id')->isoFormat('dddd, DD MMM') }}
+                                    <td class="table-text rs-rapat" data-label="Rapat">
+                                        <strong>{{ $item->rapat }}</strong>
+                                        @if ($item->lampirans_count)
+                                        <span class="badge-lampiran" title="{{ $item->lampirans_count }} file hasil risalah"><i class="mdi mdi-paperclip"></i>{{ $item->lampirans_count }}</span>
+                                        @endif
+                                        <small>{{ $item->unit_kerja }}</small>
                                     </td>
-                                    <td class="table-text">{{ $item->jam }}</td>
-                                    <td class="table-text">
+                                    <td class="table-text rs-perekam" data-label="Perekam">
                                         {!! $item->perekam_2 ? e($item->perekam_1) . ',<br>' . e($item->perekam_2) : e($item->perekam_1) !!}
                                     </td>
-                                    <td class="table-text">
-                                        {{ $item->rapat }}
-                                        @if ($item->lampirans_count)
-                                        <span class="badge-lampiran" title="{{ $item->lampirans_count }} file hasil risalah">
-                                            <i class="mdi mdi-paperclip"></i>{{ $item->lampirans_count }}
-                                        </span>
-                                        @endif
-                                    </td>
-                                    <td>{{ $item->unit_kerja }}</td>
-
-                                    {{-- Dropdown Status Rapat --}}
-                                    <td class="text-center align-middle">
+                                    {{-- Status bisa langsung diubah dari tabel --}}
+                                    <td class="text-center" data-label="Status">
+                                        @php
+                                        $btnStatusClass = [
+                                        'Risalah Validasi' => 'btn-outline-success',
+                                        'Risalah Sementara' => 'btn-outline-info',
+                                        'Transkripsi' => 'btn-outline-warning',
+                                        'Perekaman' => 'btn-outline-primary',
+                                        ][$item->status] ?? 'btn-outline-secondary';
+                                        @endphp
                                         <div class="{{ $loop->remaining < 2 ? 'dropup' : 'dropdown' }}" style="position: relative !important;">
-                                            <button type="button" class="btn {{ $btnStatusClass }} dropdown-toggle"
-                                                data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">
+                                            <button type="button" class="btn {{ $btnStatusClass }} dropdown-toggle rs-status-btn"
+                                                data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Ubah status: {{ $item->status }}">
                                                 {{ $item->status }}
                                             </button>
-
                                             <div class="dropdown-menu shadow-sm">
                                                 @foreach(['Belum Terlaksana', 'Perekaman', 'Transkripsi', 'Risalah Sementara'] as $st)
                                                 <a class="dropdown-item" href="javascript:void(0)" onclick="changeStatus('{{ $st }}', '{{ $item->id }}')">{{ $st }}</a>
                                                 @endforeach
-
-                                                @if(auth()->user()?->role === 'admin')
+                                                @if ($admin)
                                                 <a class="dropdown-item" href="javascript:void(0)" onclick="changeStatus('Risalah Validasi', '{{ $item->id }}')">Risalah Validasi</a>
                                                 @endif
                                             </div>
                                         </div>
                                     </td>
+                                    @if ($admin)
+                                    <td class="rs-kol-aksi" data-label="">
+                                        <div class="dropdown">
+                                            <button class="btn rs-titik" type="button" title="Aksi cepat" aria-label="Aksi cepat {{ $item->rapat }}"
+                                                data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">
+                                                <i class="mdi mdi-dots-vertical"></i>
+                                            </button>
+                                            <div class="dropdown-menu dropdown-menu-end dm-risalah shadow-sm">
+                                                <a class="dropdown-item" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?text={{ urlencode($waMessage) }}">
+                                                    <i class="mdi mdi-share-variant-outline mr-2 text-success"></i> Bagikan
+                                                </a>
+                                                <div class="dropdown-divider"></div>
+                                                <a class="dropdown-item text-danger" href="javascript:void(0)" onclick="deleteRisalah({{ $item->id }})">
+                                                    <i class="mdi mdi-delete-outline mr-2"></i> Hapus
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    @endif
                                 </tr>
                                 @empty
                                 <tr class="table-empty-row">
-                                    <td colspan="7">
+                                    <td colspan="{{ $admin ? 6 : 5 }}">
                                         <div class="table-empty">
                                             <i class="mdi mdi-file-search-outline"></i>
                                             <p>Tidak ada data risalah ditemukan.</p>
@@ -262,6 +244,12 @@
         </div>
     </div>
 </div>
+
+{{-- Panel samping detail risalah (isi dimuat dari /viewRisalah/{id}) --}}
+<aside class="rd-panel" id="rdPanel" role="dialog" aria-modal="false" aria-label="Detail risalah" aria-hidden="true">
+    <div class="rd-panel-isi" id="rdPanelIsi"></div>
+</aside>
+<div class="rd-panel-latar" id="rdLatar"></div>
 @endsection
 
 @push('scripts')
@@ -278,7 +266,8 @@
 
         // Modal Action Handlers
         $('#addRisalah').click(function() {
-            openModal('/createRisalah', 'Tambahkan Risalah');
+            // form tambah memakai ID kolom yang sama dengan skrip global -> tutup panel dulu
+            rdTutup().then(ok => ok && openModal('/createRisalah', 'Tambahkan Risalah'));
         });
 
         $('#exportRisalah').click(function() {
@@ -303,13 +292,100 @@
             });
     }
 
-    function viewRisalah(id) {
-        openModal('/viewRisalah/' + id, 'Data Risalah');
+    // ===== Panel detail risalah =====
+    const rdPanel = document.getElementById('rdPanel');
+    let rdId = null;
+    const rdSetUrl = (id) => {
+        const u = new URL(location.href);
+        id ? u.searchParams.set('buka', id) : u.searchParams.delete('buka');
+        history.replaceState(null, '', u);
+    };
+    const rdAdaUbah = () => $('#rdp .rdp-sec.ubah').length > 0;
+    const rdKonfirmasiBuang = () => rdAdaUbah()
+        ? Swal.fire({ icon: 'warning', title: 'Perubahan belum disimpan', text: 'Buang perubahan pada bagian yang sedang diubah?', showCancelButton: true, confirmButtonText: 'Buang', cancelButtonText: 'Kembali', reverseButtons: true }).then(r => r.isConfirmed)
+        : Promise.resolve(true);
+    // Posisi panel di bawah navbar
+    const rdAturAtas = () => {
+        const nav = document.querySelector('.navbar.fixed-top, nav.navbar');
+        rdPanel.style.setProperty('--rd-atas', (nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0) + 'px');
+    };
+
+    // Ambil baris tabel terbaru dari halaman yang sama (filter/urutan tetap) lalu ganti barisnya
+    function rdSegarkanBaris(id) {
+        return axios.get(location.pathname + location.search.replace(/([?&])buka=\d+&?/, '$1').replace(/[?&]$/, ''))
+            .then(({ data }) => {
+                const baru = new DOMParser().parseFromString(data, 'text/html').querySelector(`tr.rs-baris[data-id="${id}"]`);
+                const lama = document.querySelector(`tr.rs-baris[data-id="${id}"]`);
+                if (baru && lama) { lama.replaceWith(baru); rdTandaiBaris(); }
+            }).catch(() => {});
+    }
+    function rdTandaiBaris() {
+        $('tr.rs-baris').removeClass('dipilih').attr('aria-current', null);
+        if (rdId) $(`tr.rs-baris[data-id="${rdId}"]`).addClass('dipilih').attr('aria-current', 'true');
     }
 
-    function editRisalah(id) {
-        openModal('/editRisalah/' + id, 'Ubah Risalah');
+    // Muat/ulang isi panel. segarkan=true: baris tabel ikut diperbarui (setelah menyimpan)
+    function rdMuat(id, segarkan = false) {
+        rdId = id;
+        rdAturAtas();
+        const sudahBuka = document.body.classList.contains('rd-buka');
+        if (!sudahBuka) $('#rdPanelIsi').html('<div class="rd-panel-muat"><span class="sk sk-title"></span><span class="sk sk-input"></span><span class="sk sk-input"></span><span class="sk sk-input"></span></div>');
+        document.body.classList.add('rd-buka');
+        rdPanel.setAttribute('aria-hidden', 'false');
+        rdSetUrl(id);
+        rdTandaiBaris();
+        const gulir = $('#rdp .rdp-isi').scrollTop();
+        return axios.get('/viewRisalah/' + id).then(({ data }) => {
+            $('#rdPanelIsi').html(data);
+            if (sudahBuka && segarkan) $('#rdp .rdp-isi').scrollTop(gulir);
+            if (!sudahBuka) $('#rdpTutup').trigger('focus');
+            if (segarkan) rdSegarkanBaris(id);
+        }).catch(() => {
+            rdTutupLangsung();
+            Swal.fire({ icon: 'error', title: 'Tidak dapat dibuka', text: 'Data risalah tidak ditemukan atau gagal dimuat.', position: 'top-end', showConfirmButton: false, timer: 2500 });
+        });
     }
+    function rdBuka(id) {
+        if (String(id) === String(rdId) && document.body.classList.contains('rd-buka')) return;
+        rdKonfirmasiBuang().then(ok => ok && rdMuat(id));
+    }
+    function rdTutupLangsung() {
+        const id = rdId;
+        rdId = null;
+        document.body.classList.remove('rd-buka');
+        rdPanel.setAttribute('aria-hidden', 'true');
+        rdSetUrl(null);
+        rdTandaiBaris();
+        setTimeout(() => { if (!rdId) $('#rdPanelIsi').empty(); }, 250);
+        if (id) $(`tr.rs-baris[data-id="${id}"]`).trigger('focus');
+    }
+    // resolve(true) bila panel tertutup (atau memang tidak terbuka)
+    function rdTutup() {
+        if (!document.body.classList.contains('rd-buka')) return Promise.resolve(true);
+        return rdKonfirmasiBuang().then(ok => { if (ok) rdTutupLangsung(); return ok; });
+    }
+
+    // Klik / Enter pada baris -> buka panel (kecuali klik tombol ⋮, tautan, atau menu)
+    $(document).on('click', 'tr.rs-baris', function(e) {
+        if ($(e.target).closest('a, button, .dropdown-menu').length) return;
+        rdBuka($(this).data('id'));
+    });
+    $(document).on('keydown', 'tr.rs-baris', function(e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === this) { e.preventDefault(); rdBuka($(this).data('id')); }
+    });
+    $('#rdLatar').on('click', () => rdTutup());
+    $(document).on('keydown', function(e) {
+        if (e.key === 'Escape' && document.body.classList.contains('rd-buka') && !$('.modal.show, .swal2-container, .dropdown-menu.show').length && !$(e.target).closest('.agf-multi').length) rdTutup();
+    });
+    window.rdMuat = rdMuat;
+    window.rdTutup = rdTutup;
+    window.addEventListener('resize', rdAturAtas);
+
+    // Buka langsung dari tautan (?buka=ID), mis. dari kalender dashboard
+    $(function() {
+        const awal = new URL(location.href).searchParams.get('buka');
+        if (/^\d+$/.test(awal || '')) rdMuat(awal);
+    });
 
     function changeStatus(status, id) {
         Swal.fire({
@@ -334,7 +410,8 @@
                             showConfirmButton: false,
                             timer: 1500
                         });
-                        setTimeout(() => location.reload(), 1600);
+                        // perbarui baris (dan panel bila sedang membuka risalah ini) tanpa memuat ulang halaman
+                        String(rdId) === String(id) ? rdMuat(id, true) : rdSegarkanBaris(id);
                     })
                     .catch((err) => {
                         Swal.fire({
@@ -361,8 +438,9 @@
             reverseButtons: true
         }).then((result) => {
             if (result.isConfirmed) {
-                axios.post('deleteRisalah/' + id)
+                axios.post('/deleteRisalah/' + id)
                     .then(() => {
+                        if (String(rdId) === String(id)) rdTutupLangsung();
                         Swal.fire({
                             title: 'Success',
                             position: 'top-end',

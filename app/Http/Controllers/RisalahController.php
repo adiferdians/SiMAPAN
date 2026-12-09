@@ -143,8 +143,11 @@ class RisalahController extends Controller
 
     public function showRisalah($id)
     {
-        return view('content.risalah.viewRisalah', [
-            'risalah' => $r = Risalah::with(['statusLogs', 'lampirans', 'petugas'])->findOrFail($id),
+        $r = Risalah::with(['statusLogs', 'lampirans', 'petugas'])->findOrFail($id);
+
+        // Panel detail: lihat + ubah per bagian (info rapat, petugas, penyelesaian)
+        return view('content.risalah.viewRisalah', $this->formOptions($r) + [
+            'risalah' => $r,
             // pilihan validator (pegawai aktif + validator saat ini walau nonaktif)
             'pegawai' => Anggota::where('status', Anggota::STATUS_AKTIF)
                 ->orWhereIn('id', $r->petugasPeran('validator')->pluck('anggota_id')->filter())

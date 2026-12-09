@@ -161,17 +161,12 @@
             },
             eventClick: function(info) {
                 info.jsEvent.preventDefault();
-                var risalahId = info.event.id;
-
-                axios.get('/viewRisalah/' + risalahId)
-                    .then(function(response) {
-                        $('.modal-title').html("Data Risalah");
-                        $('.modal-body').html(response.data);
-                        $('#myModal').modal('show');
-                    })
-                    .catch(function(error) {
-                        console.error("Gagal memuat data risalah:", error);
-                    });
+                // Buka daftar risalah pada tanggal itu dengan panel detailnya terbuka
+                const tgl = (info.event.startStr || '').slice(0, 10);
+                const q = new URLSearchParams({ buka: info.event.id });
+                if (tgl) { q.set('dari', tgl); q.set('sampai', tgl); }
+                if (window.startPageLoading) window.startPageLoading();
+                window.location.href = '/risalah?' + q.toString();
             }
         });
 

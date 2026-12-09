@@ -160,7 +160,7 @@ class ImporRisalahExcel
      * muncul peringatan yang oleh Laravel diubah jadi exception. Peringatan itu tidak berbahaya
      * (file_exists tetap false, file dibaca dari zip), jadi hanya peringatan open_basedir yang diabaikan.
      */
-    private static function muatTanpaPeringatanBasedir(string $path): \PhpOffice\PhpSpreadsheet\Spreadsheet
+    public static function muatTanpaPeringatanBasedir(string $path): \PhpOffice\PhpSpreadsheet\Spreadsheet
     {
         $sebelumnya = null;
         $sebelumnya = set_error_handler(function (int $no, string $pesan, string $file = '', int $baris = 0) use (&$sebelumnya) {

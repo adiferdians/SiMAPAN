@@ -5,10 +5,12 @@ use App\Http\Controllers\IndexController;
 use App\Http\Controllers\ImporRisalahController;
 use App\Http\Controllers\RisalahController;
 use App\Http\Controllers\AnggotaController;
+use App\Http\Controllers\AnggotaDpdController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\RuangRapatController;
 use App\Http\Controllers\UnitKerjaController;
+use App\Http\Controllers\UrutanPembicaraController;
 use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\LampiranController;
 use App\Http\Controllers\TrashController;
@@ -101,4 +103,26 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/store-unit-kerja', [UnitKerjaController::class, 'storeUnitKerja']);
     Route::get('/edit-unit-kerja/{id}', [UnitKerjaController::class, 'editUnitKerja']);
     Route::post('/delete-unit-kerja/{id}', [UnitKerjaController::class, 'destroyUnitKerja']);
+
+    // Master Anggota DPD RI (senator)
+    Route::get('/anggota-dpd', [AnggotaDpdController::class, 'index']);
+    Route::get('/create-anggota-dpd', [AnggotaDpdController::class, 'create']);
+    Route::get('/edit-anggota-dpd/{id}', [AnggotaDpdController::class, 'edit'])->whereNumber('id');
+    Route::post('/store-anggota-dpd', [AnggotaDpdController::class, 'store']);
+    Route::post('/delete-anggota-dpd/{id}', [AnggotaDpdController::class, 'destroy'])->whereNumber('id');
+    Route::get('/impor-anggota-dpd', [AnggotaDpdController::class, 'formImpor']);
+    Route::post('/anggota-dpd/impor', [AnggotaDpdController::class, 'impor']);
+
+    // Daftar urut pembicara per rapat
+    Route::get('/urutan-pembicara', [UrutanPembicaraController::class, 'index']);
+    Route::prefix('/urutan-pembicara/{risalah}')->whereNumber('risalah')->group(function () {
+        Route::get('/', [UrutanPembicaraController::class, 'show']);
+        Route::get('/data', [UrutanPembicaraController::class, 'data']);
+        Route::post('/kepala', [UrutanPembicaraController::class, 'simpanKepala']);
+        Route::post('/baris', [UrutanPembicaraController::class, 'simpanBaris']);
+        Route::post('/baris/hapus', [UrutanPembicaraController::class, 'hapusBaris']);
+        Route::post('/urutkan', [UrutanPembicaraController::class, 'urutkan']);
+        Route::get('/docx', [UrutanPembicaraController::class, 'docx']);
+        Route::get('/pdf', [UrutanPembicaraController::class, 'pdf']);
+    });
 });
