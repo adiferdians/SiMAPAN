@@ -15,53 +15,67 @@ class DokumenUrutanPembicara
 {
     private const LOGO = 'assets/images/logo-setjen-dpd.jpg';
 
-    private ?UrutanPembicara $u;
-
-    public function __construct(private Risalah $r)
+    public function __construct(private UrutanPembicara $u)
     {
-        $this->u = $r->urutanPembicara()->with('baris')->first();
+        $u->loadMissing('baris');
     }
 
-    /** Isi kepala dokumen (sebagian otomatis dari risalah) */
-    public static function kepala(Risalah $r, ?UrutanPembicara $u): array
+    /** Isi kepala yang disalin dari risalah ("Ambil dari risalah") */
+    public static function dariRisalah(Risalah $r): array
     {
-        $tgl = Carbon::parse($r->tgl)->locale('id');
         // "Masa Sidang II 2026/2027" -> masa "Masa Sidang II", tahun "2026/2027"
         $label = trim((string) $r->masa_sidang);
         $tahun = preg_match('/(\d{4}\s*\/\s*\d{4})\s*$/', $label, $m) ? str_replace(' ', '', $m[1]) : '';
         $masa = trim($tahun ? substr($label, 0, -strlen($m[0])) : $label);
+
+        return [
+            'nama_rapat'       => trim($r->rapat . ' ' . $r->unit_kerja),
+            'tahun_sidang'     => $tahun ?: null,
+            'masa_persidangan' => $masa && $masa !== '-' ? $masa : null,
+            'jenis_rapat'      => $r->rapat,
+            'tgl'              => Carbon::parse($r->tgl)->toDateString(),
+            'tempat'           => $r->tempat,
+            'waktu_mulai'      => substr((string) $r->jam, 0, 5) ?: null,
+            'acara'            => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '</li>'], ' ', (string) $r->agenda)), ENT_QUOTES | ENT_HTML5))),
+            'perekam'          => $r->petugasPeran('perekam')->pluck('nama')->implode(', ') ?: null,
+        ];
+    }
+
+    /** Isi kepala dokumen untuk dicetak */
+    public static function kepala(UrutanPembicara $u): array
+    {
         $jam = fn ($t) => $t ? str_replace(':', '.', substr($t, 0, 5)) . ' WIB' : '';
 
         return [
-            'nama_rapat'    => trim($r->rapat . ' ' . $r->unit_kerja),
-            'tahun_sidang'  => $tahun ?: '-',
-            'masa'          => $masa ?: '-',
-            'jenis_rapat'   => $r->rapat,
-            'sifat_rapat'   => $u?->sifat_rapat ?: 'Terbuka',
-            'hari_tanggal'  => $tgl->isoFormat('dddd, D MMMM YYYY'),
-            'tempat'        => $r->tempat ?: '-',
-            'waktu'         => $jam($u?->waktu_mulai) ?: $jam((string) $r->jam),
-            'acara'         => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '</li>'], ' ', (string) $r->agenda)), ENT_QUOTES | ENT_HTML5))),
-            'pimpinan'      => collect($u?->pimpinan ?? [])->pluck('nama')->all(),
-            'sekretaris'    => $u?->sekretaris_rapat ?: '',
-            'kehadiran'     => collect($u?->kehadiran ?? [])->pluck('nama')->all(),
-            'mulai'         => $jam($u?->waktu_mulai),
-            'selesai'       => $jam($u?->waktu_selesai),
-            'perekam'       => $r->petugasPeran('perekam')->pluck('nama')->all(),
+            'nama_rapat'   => $u->nama_rapat ?: '-',
+            'tahun_sidang' => $u->tahun_sidang ?: '-',
+            'masa'         => $u->masa_persidangan ?: '-',
+            'jenis_rapat'  => $u->jenis_rapat ?: '-',
+            'sifat_rapat'  => $u->sifat_rapat ?: 'Terbuka',
+            'hari_tanggal' => $u->tgl ? $u->tgl->copy()->locale('id')->isoFormat('dddd, D MMMM YYYY') : '-',
+            'tempat'       => $u->tempat ?: '-',
+            'waktu'        => $jam($u->waktu_mulai),
+            'acara'        => $u->acara ?: '',
+            'pimpinan'     => collect($u->pimpinan ?? [])->pluck('nama')->all(),
+            'sekretaris'   => $u->sekretaris_rapat ?: '',
+            'kehadiran'    => collect($u->kehadiran ?? [])->pluck('nama')->all(),
+            'mulai'        => $jam($u->waktu_mulai),
+            'selesai'      => $jam($u->waktu_selesai),
+            'perekam'      => $u->perekam ? [$u->perekam] : [],
         ];
     }
 
     public function namaFile(string $ext): string
     {
-        $tgl = Carbon::parse($this->r->tgl)->locale('id')->isoFormat('dddd, D MMMM YYYY');
+        $tgl = $this->u->tgl ? $this->u->tgl->copy()->locale('id')->isoFormat('dddd, D MMMM YYYY') : '';
 
-        return Str::limit(preg_replace('/[^\pL\pN ,()._-]+/u', '', "Daftar Urut Pembicara {$tgl} {$this->r->rapat} {$this->r->unit_kerja}"), 150, '') . '.' . $ext;
+        return Str::limit(trim(preg_replace('/\s+/', ' ', preg_replace('/[^\pL\pN ,()._-]+/u', '', "Daftar Urut Pembicara {$tgl} {$this->u->nama_rapat}"))), 150, '') . '.' . $ext;
     }
 
     /** Baris pembicara: teks yang dicetak */
     private function baris(): array
     {
-        return $this->u ? $this->u->baris->map(fn ($b) => $b->teks_cetak)->all() : [];
+        return $this->u->baris->map(fn ($b) => $b->teks_cetak)->all();
     }
 
     // ================================================================ HTML / PDF
@@ -71,7 +85,7 @@ class DokumenUrutanPembicara
         $logo = public_path(self::LOGO);
 
         return view('content.urutanPembicara.dokumen', [
-            'k'     => self::kepala($this->r, $this->u),
+            'k'     => self::kepala($this->u),
             'baris' => $this->baris(),
             'logo'  => is_file($logo) ? 'data:image/jpeg;base64,' . base64_encode(file_get_contents($logo)) : null,
             'cetak' => $cetakOtomatis,
@@ -83,7 +97,7 @@ class DokumenUrutanPembicara
 
     public function docx(): string
     {
-        $k = self::kepala($this->r, $this->u);
+        $k = self::kepala($this->u);
         $x = fn ($s) => htmlspecialchars((string) $s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
 
         // --- potongan WordprocessingML

@@ -1,24 +1,34 @@
 @extends('layout.master')
 @section('Pembicara', 'active')
-@section('title', 'Urutan Pembicara · ' . $r->rapat)
+@section('title', 'Urutan Pembicara' . ($u->nama_rapat ? ' · ' . $u->nama_rapat : ''))
 @section('content')
-<div class="content-wrapper up-halaman" id="upHalaman" data-id="{{ $r->id }}" data-boleh="{{ $boleh ? 1 : 0 }}">
+<div class="content-wrapper up-halaman" id="upHalaman" data-kunci="{{ $u->kunci }}" data-boleh="{{ $boleh ? 1 : 0 }}">
     {{-- Kepala halaman --}}
     <div class="up-atas">
-        <a href="/urutan-pembicara?tgl={{ \Carbon\Carbon::parse($r->tgl)->toDateString() }}" class="up-kembali"><i class="mdi mdi-arrow-left"></i> Daftar rapat</a>
         <div class="up-atas-baris">
             <div class="up-atas-judul">
-                <small>{{ $kepala['hari_tanggal'] }} · {{ substr((string) $r->jam, 0, 5) }} · {{ $r->tempat }}</small>
-                <h1>{{ $kepala['nama_rapat'] }}</h1>
+                <small id="upSubjudul">{{ $u->exists ? 'Daftar urut pembicara' . ($data['pembuat'] ? ' · dibuat ' . $data['pembuat'] : '') : 'Dokumen baru' }}</small>
+                <h1 id="upJudul">{{ $u->nama_rapat ?: 'Daftar Urut Pembicara' }}</h1>
             </div>
             <div class="up-atas-aksi">
-                <span class="up-status" id="upStatus" role="status" aria-live="polite"><i class="mdi mdi-check-circle-outline"></i> <span>Tersimpan</span></span>
-                <a class="btn up-btn-teks" href="/urutan-pembicara/{{ $r->id }}/docx" id="upDocx" download><i class="mdi mdi-file-word-outline"></i> DOCX</a>
-                <a class="btn up-btn-teks" href="/urutan-pembicara/{{ $r->id }}/pdf" id="upPdf" target="_blank" rel="noopener"><i class="mdi mdi-file-pdf-box"></i> PDF</a>
+                <span class="up-status" id="upStatus" role="status" aria-live="polite"><i class="mdi mdi-check-circle-outline"></i> <span>Siap</span></span>
+                <a class="btn up-btn-teks up-unduh" href="/urutan-pembicara/{{ $u->kunci }}/docx" download><i class="mdi mdi-file-word-outline"></i> DOCX</a>
+                <a class="btn up-btn-teks up-unduh" href="/urutan-pembicara/{{ $u->kunci }}/pdf" target="_blank" rel="noopener"><i class="mdi mdi-file-pdf-box"></i> PDF</a>
+                <div class="dropdown">
+                    <button type="button" class="btn up-btn-ikon" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menu dokumen"><i class="mdi mdi-dots-vertical"></i></button>
+                    <div class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <a class="dropdown-item" href="/urutan-pembicara"><i class="mdi mdi-file-plus-outline mr-2"></i> Dokumen baru</a>
+                        <a class="dropdown-item" href="/urutan-pembicara/dokumen"><i class="mdi mdi-folder-clock-outline mr-2"></i> Dokumen sebelumnya</a>
+                        @if ($boleh)
+                        <div class="dropdown-divider"></div>
+                        <button type="button" class="dropdown-item text-danger" id="upHapusDok"><i class="mdi mdi-delete-outline mr-2"></i> Hapus dokumen ini</button>
+                        @endif
+                    </div>
+                </div>
             </div>
         </div>
         @unless ($boleh)
-        <p class="up-baca-saja"><i class="mdi mdi-lock-outline"></i> Mode lihat. Hanya perekam yang bertugas di rapat ini ({{ implode(', ', $kepala['perekam']) ?: 'belum ditentukan' }}) yang dapat mencatat.</p>
+        <p class="up-baca-saja"><i class="mdi mdi-lock-outline"></i> Mode lihat. Hanya pembuat dokumen ({{ $data['pembuat'] ?: '-' }}), perekam rapat terkait, atau admin yang dapat mengubah.</p>
         @endunless
     </div>
 
@@ -51,16 +61,57 @@
 
         {{-- ===== Kepala rapat ===== --}}
         <section class="up-kotak up-kepala" aria-labelledby="upJudulKepala">
-            <div class="up-kotak-head"><h2 id="upJudulKepala">Kepala rapat</h2></div>
-            <dl class="up-otomatis">
-                <dt>Tahun sidang</dt><dd>{{ $kepala['tahun_sidang'] }}</dd>
-                <dt>Masa persidangan</dt><dd>{{ $kepala['masa'] }}</dd>
-                <dt>Jenis rapat</dt><dd>{{ $kepala['jenis_rapat'] }}</dd>
-                <dt>Acara</dt><dd>{{ \Illuminate\Support\Str::limit($kepala['acara'], 160) ?: '-' }}</dd>
-            </dl>
-            <small class="up-catatan"><i class="mdi mdi-information-outline"></i> Data di atas diambil dari data risalah.</small>
+            <div class="up-kotak-head up-kepala-head">
+                <h2 id="upJudulKepala">Kepala rapat</h2>
+                @if ($boleh)
+                <button type="button" class="btn up-btn-teks up-ambil" id="upAmbilBtn" aria-expanded="false" aria-controls="upAmbil"><i class="mdi mdi-database-import-outline"></i> Ambil dari risalah</button>
+                @endif
+            </div>
+            <div class="up-tautan" id="upTautan"></div>
+
+            @if ($boleh)
+            <div class="up-ambil-panel d-none" id="upAmbil">
+                <div class="up-ambil-cari">
+                    <label class="visually-hidden" for="upAmbilTgl">Tanggal rapat</label>
+                    <input type="date" id="upAmbilTgl" value="{{ now()->toDateString() }}">
+                    <label class="visually-hidden" for="upAmbilQ">Cari rapat</label>
+                    <input type="search" id="upAmbilQ" placeholder="Cari rapat / unit / tempat (semua tanggal)">
+                </div>
+                <ul class="up-ambil-daftar" id="upAmbilDaftar" aria-label="Pilihan rapat"></ul>
+                <small class="up-catatan">Kepala rapat terisi otomatis dari data risalah dan tetap bisa diubah. Rapat dadakan tanpa jadwal: cukup isi kolom di bawah.</small>
+            </div>
+            @endif
 
             <fieldset class="up-form" @disabled(! $boleh)>
+                <div class="up-field">
+                    <label class="up-label" for="upNamaRapat">Nama rapat</label>
+                    <input type="text" id="upNamaRapat" data-k="nama_rapat" maxlength="255" placeholder="mis. Audiensi Komite I">
+                </div>
+                <div class="up-dua">
+                    <div class="up-field">
+                        <label class="up-label" for="upTgl">Hari, tanggal</label>
+                        <input type="date" id="upTgl" data-k="tgl">
+                    </div>
+                    <div class="up-field">
+                        <label class="up-label" for="upJenis">Jenis rapat</label>
+                        <input type="text" id="upJenis" data-k="jenis_rapat" maxlength="255" list="upJenisDaftar" placeholder="mis. Audiensi">
+                        <datalist id="upJenisDaftar">@foreach (['Audiensi', 'Rapat Pleno', 'Rapat Kerja', 'Rapat Dengar Pendapat', 'Rapat Dengar Pendapat Umum', 'Rapat Pimpinan', 'Rapat Konsultasi', 'Rapat Panitia Kerja', 'Sidang Paripurna'] as $j)<option value="{{ $j }}">@endforeach</datalist>
+                    </div>
+                </div>
+                <div class="up-field">
+                    <label class="up-label" for="upTempat">Tempat</label>
+                    <input type="text" id="upTempat" data-k="tempat" maxlength="255" placeholder="mis. Ruang Rapat Kutai lt.3">
+                </div>
+                <div class="up-dua">
+                    <div class="up-field">
+                        <label class="up-label" for="upTahun">Tahun sidang</label>
+                        <input type="text" id="upTahun" data-k="tahun_sidang" maxlength="20" placeholder="2026/2027">
+                    </div>
+                    <div class="up-field">
+                        <label class="up-label" for="upMasa">Masa persidangan</label>
+                        <input type="text" id="upMasa" data-k="masa_persidangan" maxlength="60" placeholder="Masa Sidang II">
+                    </div>
+                </div>
                 <div class="up-field">
                     <span class="up-label">Sifat rapat</span>
                     <div class="up-opsi">
@@ -72,24 +123,32 @@
                 <div class="up-dua">
                     <div class="up-field">
                         <label class="up-label" for="upMulai">Rapat dimulai</label>
-                        <div class="up-jam-isi"><input type="time" id="upMulai"> @if ($boleh)<button type="button" class="up-kini" data-untuk="upMulai">Sekarang</button>@endif</div>
+                        <div class="up-jam-isi"><input type="time" id="upMulai" data-k="waktu_mulai"></div>
                     </div>
                     <div class="up-field">
                         <label class="up-label" for="upSelesai">Rapat selesai</label>
-                        <div class="up-jam-isi"><input type="time" id="upSelesai"> @if ($boleh)<button type="button" class="up-kini" data-untuk="upSelesai">Sekarang</button>@endif</div>
+                        <div class="up-jam-isi"><input type="time" id="upSelesai" data-k="waktu_selesai"></div>
                     </div>
                 </div>
                 <div class="up-field">
-                    <label class="up-label" for="upSekretaris">Sekretaris rapat</label>
-                    <input type="text" id="upSekretaris" maxlength="255" placeholder="Nama sekretaris rapat">
+                    <label class="up-label" for="upAcara">Acara</label>
+                    <textarea id="upAcara" data-k="acara" rows="3" maxlength="5000" placeholder="Pokok bahasan rapat"></textarea>
                 </div>
                 <div class="up-field">
-                    <label class="up-label" for="upPimpinanCari">Pimpinan rapat <small>urut</small></label>
+                    <label class="up-label" for="upPimpinanCari">Pimpinan rapat <small>urut · otomatis tercatat hadir</small></label>
                     <div class="up-pilih" id="upPimpinan" data-kunci="pimpinan"></div>
+                </div>
+                <div class="up-field">
+                    <label class="up-label" for="upSekretaris">Sekretaris rapat</label>
+                    <input type="text" id="upSekretaris" data-k="sekretaris_rapat" maxlength="255" placeholder="Nama sekretaris rapat">
                 </div>
                 <div class="up-field">
                     <label class="up-label" for="upKehadiranCari">Kehadiran anggota <small id="upHadirHitung"></small></label>
                     <div class="up-pilih" id="upKehadiran" data-kunci="kehadiran"></div>
+                </div>
+                <div class="up-field">
+                    <label class="up-label" for="upPerekam">Perekam <small>(tanda tangan)</small></label>
+                    <input type="text" id="upPerekam" data-k="perekam" maxlength="255">
                 </div>
             </fieldset>
         </section>
@@ -100,14 +159,14 @@
 @push('scripts')
 <script>
 (function() {
-    const $h = $('#upHalaman');
-    const ID = $h.data('id');
-    const BOLEH = $h.data('boleh') === 1;
-    const ALAMAT = '/urutan-pembicara/' + ID;
-    const KUNCI_ANTREAN = 'up-antrean-' + ID;
-    const data = @json($data);
-    const st = { kepala: data.kepala, baris: data.baris, sisip: null };
     document.body.classList.add('up-aktif');
+    const $h = $('#upHalaman');
+    const BOLEH = $h.data('boleh') === 1;
+    const data = @json($data);
+    const KUNCI = data.kunci;
+    const ALAMAT = '/urutan-pembicara/' + KUNCI;
+    const KUNCI_ANTREAN = 'up-antrean-' + KUNCI;
+    const st = { kepala: data.kepala, baris: data.baris, sisip: null, tersimpan: data.tersimpan, narasumber: data.narasumber, risalah: data.risalah };
     const esc = s => $('<div>').text(s ?? '').html();
     const kunciBaru = () => 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const jamKini = () => new Date().toTimeString().slice(0, 8);
@@ -120,14 +179,30 @@
     let antrean = [];
     try { antrean = JSON.parse(localStorage.getItem(KUNCI_ANTREAN) || '[]'); } catch (e) { antrean = []; }
     let jalan = false, jeda = 0, waktuSimpan = data.diperbarui ? new Date(data.diperbarui) : null;
-    const simpanLokal = () => { try { localStorage.setItem(KUNCI_ANTREAN, JSON.stringify(antrean)); } catch (e) {} };
-    const status = (jenis, teks) => {
-        const ikon = { ok: 'mdi-check-circle-outline', simpan: 'mdi-loading mdi-spin', tunda: 'mdi-alert-circle-outline', gagal: 'mdi-close-circle-outline' }[jenis];
-        $('#upStatus').attr('class', 'up-status ' + jenis).html(`<i class="mdi ${ikon}"></i> <span>${esc(teks)}</span>`);
+    const simpanLokal = () => {
+        try {
+            localStorage.setItem(KUNCI_ANTREAN, JSON.stringify(antrean));
+            // daftar dokumen yang antreannya belum terkirim (agar dokumen baru bisa dibuka lagi)
+            const tertunda = JSON.parse(localStorage.getItem('up-tertunda') || '{}');
+            antrean.length ? tertunda[KUNCI] = Date.now() : delete tertunda[KUNCI];
+            localStorage.setItem('up-tertunda', JSON.stringify(tertunda));
+        } catch (e) {}
     };
-    const statusTersimpan = () => status('ok', waktuSimpan ? 'Tersimpan ' + waktuSimpan.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'Tersimpan');
+    const status = (jenis, teks) => {
+        const ikon = { ok: 'mdi-check-circle-outline', simpan: 'mdi-loading mdi-spin', tunda: 'mdi-alert-circle-outline', baru: 'mdi-file-outline' }[jenis];
+        $('#upStatus').attr('class', 'up-status ' + jenis).html(`<i class="mdi ${ikon}"></i> <span>${esc(teks)}</span>`);
+        $('.up-unduh').toggleClass('disabled', !st.tersimpan || antrean.length > 0).attr('aria-disabled', !st.tersimpan || antrean.length > 0);
+    };
+    const statusTersimpan = () => st.tersimpan
+        ? status('ok', waktuSimpan ? 'Tersimpan ' + waktuSimpan.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'Tersimpan')
+        : status('baru', 'Belum ada isi');
+    const tandaiTersimpan = () => {
+        if (st.tersimpan) return;
+        st.tersimpan = true;
+        history.replaceState(null, '', ALAMAT); // dokumen baru kini punya alamat tetap
+        $('#upSubjudul').text('Daftar urut pembicara');
+    };
     function antre(op) {
-        // gabungkan perubahan yang belum terkirim untuk objek yang sama
         if (op.jenis === 'kepala') antrean = antrean.filter(o => o.jenis !== 'kepala' || o.terkirim);
         if (op.jenis === 'urut') antrean = antrean.filter(o => o.jenis !== 'urut' || o.terkirim);
         if (op.jenis === 'baris') {
@@ -138,6 +213,7 @@
         simpanLokal();
         proses();
     }
+    const tungguKosong = () => new Promise(r => { const t = setInterval(() => { if (!antrean.length && !jalan) { clearInterval(t); r(); } }, 150); });
     function proses() {
         if (jalan) return;
         if (!antrean.length) { statusTersimpan(); return; }
@@ -147,14 +223,13 @@
         op.terkirim = true;
         const alamat = { kepala: '/kepala', baris: '/baris', hapus: '/baris/hapus', urut: '/urutkan' }[op.jenis];
         axios.post(ALAMAT + alamat, op.data, { timeout: 15000 }).then(() => {
-            antrean.shift(); simpanLokal(); jeda = 0; waktuSimpan = new Date();
+            antrean.shift(); simpanLokal(); jeda = 0; waktuSimpan = new Date(); tandaiTersimpan();
         }).catch(err => {
             const kode = err.response?.status;
-            if (kode && kode >= 400 && kode < 500 && kode !== 408 && kode !== 419 && kode !== 429) {
-                // ditolak server (data tidak valid / tidak berhak): buang & ambil ulang data dari server
+            if (kode && kode >= 400 && kode < 500 && ![408, 419, 429].includes(kode)) {
                 antrean.shift(); simpanLokal();
                 Swal.fire({ icon: 'error', title: 'Perubahan ditolak', text: err.response?.data?.messages || err.response?.data?.message || 'Data tidak valid.', timer: 3500, showConfirmButton: false });
-                muatUlang();
+                if (st.tersimpan) muatUlang();
             } else {
                 op.terkirim = false;
                 jeda = Math.min((jeda || 1000) * 2, 15000);
@@ -165,9 +240,13 @@
     }
     window.addEventListener('online', proses);
     window.addEventListener('beforeunload', e => { if (antrean.length) { e.preventDefault(); e.returnValue = ''; } });
-    function muatUlang() {
-        return axios.get(ALAMAT + '/data').then(({ data: d }) => { st.kepala = d.kepala; st.baris = d.baris; isiKepala(); gambar(); });
+    function terapkan(d) {
+        st.kepala = d.kepala; st.baris = d.baris; st.narasumber = d.narasumber; st.risalah = d.risalah;
+        if (d.tersimpan) st.tersimpan = true;
+        isiKepala(); gambar();
     }
+    const muatUlang = () => axios.get(ALAMAT + '/data').then(({ data: d }) => terapkan(d));
+    $(document).on('click', '.up-unduh.disabled', e => e.preventDefault());
 
     // ===================== Daftar pembicara =====================
     function saran() {
@@ -176,7 +255,7 @@
         const tambah = (n, label) => { if (n && !nama.has(n.toLowerCase())) { nama.add(n.toLowerCase()); opsi.push(`<option value="${esc(n)}">${esc(label || '')}</option>`); } };
         [...st.kepala.pimpinan, ...st.kepala.kehadiran].forEach(o => tambah(o.nama, 'hadir'));
         data.dpd.forEach(a => tambah(a.nama, a.provinsi || 'Anggota DPD'));
-        data.narasumber.forEach(n => tambah(n, 'narasumber hari ini'));
+        (st.narasumber || []).forEach(n => tambah(n, 'narasumber hari ini'));
         st.baris.filter(b => !b.anggota_dpd_id).forEach(b => tambah(b.nama, 'narasumber'));
         $('#upSaran').html(opsi.join(''));
     }
@@ -193,7 +272,7 @@
             ? tampil.map((o, i) => `<button type="button" class="up-chip${o.pimpinan ? ' pimpinan' : ''}" data-i="${i}" title="Tambahkan ${esc(o.nama)}">${o.pimpinan ? '<i class="mdi mdi-star-outline"></i>' : ''}${esc(o.nama)}</button>`).join('')
               + (tampil.length < unik.length ? `<button type="button" class="up-chip lebih" id="upLebih">+${unik.length - tampil.length} lainnya</button>`
                 : (st.cepatSemua && unik.length > BATAS + 2 ? '<button type="button" class="up-chip lebih" id="upLebih">Ringkas</button>' : ''))
-            : '<span class="up-cepat-kosong"><i class="mdi mdi-lightbulb-on-outline"></i> Isi pimpinan & kehadiran di kolom Kepala rapat agar namanya muncul di sini sebagai tombol sekali klik.</span>');
+            : '<span class="up-cepat-kosong"><i class="mdi mdi-lightbulb-on-outline"></i> Isi pimpinan & kehadiran di Kepala rapat agar namanya muncul di sini sebagai tombol sekali klik.</span>');
         $('#upCepat').data('orang', unik);
     }
     function gambar() {
@@ -228,7 +307,7 @@
         const idx = st.baris.findIndex(x => x.kunci === st.sisip);
         const setelah = idx >= 0 ? st.sisip : (st.baris.length ? st.baris[st.baris.length - 1].kunci : null);
         idx >= 0 ? st.baris.splice(idx + 1, 0, b) : st.baris.push(b);
-        if (idx >= 0) st.sisip = b.kunci; // sisipan berikutnya di bawah baris baru
+        if (idx >= 0) st.sisip = b.kunci;
         gambar();
         antre({ jenis: 'baris', data: { kunci: b.kunci, nama: b.nama, anggota_dpd_id: b.anggota_dpd_id, keterangan: b.keterangan, jam: jamKini(), setelah } });
         const $baru = $(`#upBaris li[data-kunci="${b.kunci}"]`).addClass('baru');
@@ -310,7 +389,7 @@
               if (!seret || seret === target) return;
               const dari = st.baris.findIndex(x => x.kunci === seret);
               const [b] = st.baris.splice(dari, 1);
-              let ke = st.baris.findIndex(x => x.kunci === target) + (atas ? 0 : 1);
+              const ke = st.baris.findIndex(x => x.kunci === target) + (atas ? 0 : 1);
               st.baris.splice(ke, 0, b);
               gambar();
               kirimUrut();
@@ -320,37 +399,43 @@
     // ===================== Kepala rapat =====================
     const ISI_PILIH = { pimpinan: '#upPimpinan', kehadiran: '#upKehadiran' };
     function gambarPilih(kunci) {
-        const $w = $(ISI_PILIH[kunci]);
         const daftar = st.kepala[kunci];
         const idCari = kunci === 'pimpinan' ? 'upPimpinanCari' : 'upKehadiranCari';
-        $w.html(`<ol class="up-pilih-isi">${daftar.map((o, i) => `<li><span>${esc(o.nama)}</span>${BOLEH ? `<button type="button" data-i="${i}" aria-label="Hapus ${esc(o.nama)}"><i class="mdi mdi-close"></i></button>` : ''}</li>`).join('') || (BOLEH ? '' : '<li class="kosong">-</li>')}</ol>
+        $(ISI_PILIH[kunci]).html(`<ol class="up-pilih-isi">${daftar.map((o, i) => `<li><span>${esc(o.nama)}</span>${BOLEH ? `<button type="button" data-i="${i}" aria-label="Hapus ${esc(o.nama)}"><i class="mdi mdi-close"></i></button>` : ''}</li>`).join('') || (BOLEH ? '' : '<li class="kosong">-</li>')}</ol>
             ${BOLEH ? `<input type="text" id="${idCari}" list="upSaranDpd" placeholder="Ketik nama anggota, Enter…" maxlength="255">` : ''}`);
         if (kunci === 'kehadiran') $('#upHadirHitung').text(daftar.length ? daftar.length + ' orang' : '');
     }
     function isiKepala() {
-        $(`input[name="upSifat"][value="${st.kepala.sifat_rapat || 'Terbuka'}"]`).prop('checked', true);
-        $('#upMulai').val(st.kepala.waktu_mulai || '');
-        $('#upSelesai').val(st.kepala.waktu_selesai || '');
-        $('#upSekretaris').val(st.kepala.sekretaris_rapat || '');
+        const k = st.kepala;
+        $('.up-form [data-k]').each(function() { $(this).val(k[$(this).data('k')] || ''); });
+        $(`input[name="upSifat"][value="${k.sifat_rapat || 'Terbuka'}"]`).prop('checked', true);
+        $('#upJudul').text(k.nama_rapat || 'Daftar Urut Pembicara');
+        $('#upTautan').html(st.risalah
+            ? `<i class="mdi mdi-link-variant"></i> Terhubung ke risalah: <b>${esc(st.risalah.label)}</b>`
+            : '<i class="mdi mdi-link-variant-off"></i> Tidak terhubung ke risalah');
         gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran();
     }
     let tundaKepala;
     function simpanKepala(segera) {
         clearTimeout(tundaKepala);
-        const kirim = () => antre({ jenis: 'kepala', data: {
-            sifat_rapat: $('input[name="upSifat"]:checked').val() || 'Terbuka',
-            waktu_mulai: $('#upMulai').val() || null, waktu_selesai: $('#upSelesai').val() || null,
-            sekretaris_rapat: $('#upSekretaris').val().trim() || null,
-            pimpinan: st.kepala.pimpinan.map(o => o.id ? String(o.id) : 'nama:' + o.nama),
-            kehadiran: st.kepala.kehadiran.map(o => o.id ? String(o.id) : 'nama:' + o.nama),
-        } });
+        const kirim = () => {
+            const isi = {};
+            $('.up-form [data-k]').each(function() { isi[$(this).data('k')] = ($(this).val() || '').trim(); st.kepala[$(this).data('k')] = isi[$(this).data('k')]; });
+            isi.sifat_rapat = $('input[name="upSifat"]:checked').val() || 'Terbuka';
+            isi.pimpinan = st.kepala.pimpinan.map(o => o.id ? String(o.id) : 'nama:' + o.nama);
+            isi.kehadiran = st.kepala.kehadiran.map(o => o.id ? String(o.id) : 'nama:' + o.nama);
+            $('#upJudul').text(isi.nama_rapat || 'Daftar Urut Pembicara');
+            antre({ jenis: 'kepala', data: isi });
+        };
         segera ? kirim() : (tundaKepala = setTimeout(kirim, 700));
     }
     if (BOLEH) {
         $('body').append(`<datalist id="upSaranDpd">${data.dpd.map(a => `<option value="${esc(a.nama)}">${esc(a.provinsi || '')}</option>`).join('')}</datalist>`);
-        $('input[name="upSifat"], #upMulai, #upSelesai').on('change', () => simpanKepala(true));
-        $('#upSekretaris').on('input', () => simpanKepala(false)).on('change', () => simpanKepala(true));
-        $('.up-kini').on('click', function() { $('#' + $(this).data('untuk')).val(jamKini().slice(0, 5)).trigger('change'); });
+        $('.up-form').on('input', 'input[data-k], textarea[data-k]', () => simpanKepala(false))
+            .on('change', 'input[data-k], textarea[data-k], input[name="upSifat"]', () => simpanKepala(true));
+        $('#upTgl').on('change', function() {
+            axios.get('/urutan-pembicara/narasumber', { params: { tgl: this.value } }).then(({ data: d }) => { st.narasumber = d; saran(); }).catch(() => {});
+        });
         $('.up-pilih').on('keydown', 'input', function(e) {
             if (e.key !== 'Enter') return;
             e.preventDefault();
@@ -361,20 +446,78 @@
             const o = dpd ? { id: dpd.id, nama: dpd.nama } : { id: null, nama };
             const sama = x => (o.id && x.id === o.id) || x.nama.toLowerCase() === o.nama.toLowerCase();
             if (!st.kepala[kunci].some(sama)) st.kepala[kunci].push(o);
-            // pimpinan otomatis tercatat hadir
             if (kunci === 'pimpinan' && !st.kepala.kehadiran.some(sama)) st.kepala.kehadiran.push(o);
             const id = this.id;
-            isiKepala();
+            gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran();
             $('#' + id).trigger('focus');
             simpanKepala(true);
         }).on('change', 'input', function() {
-            // pilih dari daftar saran (tanpa Enter) juga langsung ditambahkan bila cocok master
             if (cocokDpd(this.value)) $(this).trigger($.Event('keydown', { key: 'Enter' }));
         }).on('click', 'button[data-i]', function() {
             const kunci = $(this).closest('.up-pilih').data('kunci');
             st.kepala[kunci].splice($(this).data('i'), 1);
-            isiKepala();
+            gambarPilih(kunci); cepat(); saran();
             simpanKepala(true);
+        });
+
+        // ----- Ambil dari risalah -----
+        const muatRapat = () => {
+            const q = $('#upAmbilQ').val().trim();
+            $('#upAmbilDaftar').html('<li class="up-ambil-info"><i class="mdi mdi-loading mdi-spin"></i> Memuat…</li>');
+            axios.get('/urutan-pembicara/rapat', { params: { q, tgl: $('#upAmbilTgl').val() } }).then(({ data: d }) => {
+                $('#upAmbilDaftar').html(d.length ? d.map(r => `<li><button type="button" class="up-ambil-item" data-id="${r.id}" data-dok="${esc(r.dokumen || '')}">
+                    <span class="up-ambil-jam">${esc(r.jam)}</span>
+                    <span class="up-ambil-isi"><b>${esc(r.rapat)} · ${esc(r.unit)}</b><small>${esc(r.tgl)} · ${esc(r.tempat)}${r.perekam ? ' · ' + esc(r.perekam) : ''}</small></span>
+                    ${r.dokumen ? (r.dokumen === KUNCI ? '<span class="up-ambil-tanda ini">terhubung</span>' : '<span class="up-ambil-tanda">sudah ada dokumen</span>') : ''}
+                </button></li>`).join('') : `<li class="up-ambil-info">${q ? 'Tidak ada rapat yang cocok.' : 'Tidak ada rapat pada tanggal ini.'}</li>`);
+            }).catch(() => $('#upAmbilDaftar').html('<li class="up-ambil-info">Gagal memuat daftar rapat.</li>'));
+        };
+        let tundaCari;
+        $('#upAmbilBtn').on('click', function() {
+            const buka = $('#upAmbil').hasClass('d-none');
+            $('#upAmbil').toggleClass('d-none', !buka);
+            $(this).attr('aria-expanded', buka);
+            if (buka) { muatRapat(); $('#upAmbilQ').trigger('focus'); }
+        });
+        $('#upAmbilTgl').on('change', muatRapat);
+        $('#upAmbilQ').on('input', () => { clearTimeout(tundaCari); tundaCari = setTimeout(muatRapat, 300); });
+        $('#upAmbilDaftar').on('click', '.up-ambil-item', function() {
+            const id = $(this).data('id');
+            const dok = String($(this).data('dok') || '');
+            if (dok && dok !== KUNCI) {
+                return Swal.fire({ icon: 'info', title: 'Rapat ini sudah punya dokumen', text: 'Buka dokumen yang sudah ada?', showCancelButton: true, confirmButtonText: 'Buka', cancelButtonText: 'Batal', reverseButtons: true })
+                    .then(r => r.isConfirmed && (location.href = '/urutan-pembicara/' + dok));
+            }
+            const isiAda = ['nama_rapat', 'tempat', 'acara'].some(k => st.kepala[k]);
+            const lanjut = isiAda && !st.risalah ? Swal.fire({ icon: 'question', title: 'Timpa kepala rapat?', text: 'Nama rapat, tanggal, tempat, jenis, masa sidang, jam mulai, acara, dan perekam diganti dengan data risalah. Pimpinan, kehadiran, dan sekretaris tetap.', showCancelButton: true, confirmButtonText: 'Ambil', cancelButtonText: 'Batal', reverseButtons: true }).then(r => r.isConfirmed) : Promise.resolve(true);
+            lanjut.then(ok => {
+                if (!ok) return;
+                status('simpan', 'Mengambil data risalah…');
+                tungguKosong().then(() => axios.post(ALAMAT + '/ambil-risalah', { risalah_id: id }))
+                    .then(({ data: d }) => {
+                        waktuSimpan = new Date(); tandaiTersimpan(); terapkan(d); statusTersimpan();
+                        $('#upAmbil').addClass('d-none'); $('#upAmbilBtn').attr('aria-expanded', false);
+                        Swal.fire({ icon: 'success', title: 'Kepala rapat terisi', text: 'Data diambil dari risalah. Periksa & lengkapi pimpinan serta kehadiran.', timer: 2200, showConfirmButton: false });
+                    })
+                    .catch(err => {
+                        statusTersimpan();
+                        if (err.response?.status === 409 && err.response.data.dokumen) {
+                            return Swal.fire({ icon: 'info', title: 'Rapat ini sudah punya dokumen', text: 'Buka dokumen yang sudah ada?', showCancelButton: true, confirmButtonText: 'Buka', cancelButtonText: 'Batal' })
+                                .then(r => r.isConfirmed && (location.href = '/urutan-pembicara/' + err.response.data.dokumen));
+                        }
+                        Swal.fire({ icon: 'error', title: 'Gagal', text: err.response?.data?.messages || err.response?.data?.message || 'Data risalah tidak dapat diambil.' });
+                    });
+            });
+        });
+
+        $('#upHapusDok').on('click', function() {
+            Swal.fire({ icon: 'warning', title: 'Hapus dokumen ini?', text: 'Seluruh daftar pembicara pada dokumen ini ikut terhapus dan tidak dapat dipulihkan.', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal', reverseButtons: true })
+                .then(r => {
+                    if (!r.isConfirmed) return;
+                    antrean = []; simpanLokal();
+                    (st.tersimpan ? axios.post(ALAMAT + '/hapus') : Promise.resolve()).then(() => { location.href = '/urutan-pembicara/dokumen'; })
+                        .catch(err => Swal.fire({ icon: 'error', title: 'Gagal', text: err.response?.data?.message || 'Dokumen tidak dapat dihapus.' }));
+                });
         });
     }
 
@@ -384,12 +527,11 @@
         antrean.forEach(o => o.terkirim = false);
         status('tunda', `${antrean.length} perubahan dari sesi sebelumnya sedang dikirim…`);
         proses();
-        // setelah antrean lama terkirim, tampilkan data terbaru dari server
-        const tunggu = setInterval(() => { if (!antrean.length) { clearInterval(tunggu); muatUlang(); } }, 800);
+        tungguKosong().then(() => muatUlang());
     } else {
         statusTersimpan();
     }
-    if (BOLEH) setTimeout(() => $('#upNama').trigger('focus'), 200);
+    if (BOLEH) setTimeout(() => $(st.tersimpan ? '#upNama' : '#upNamaRapat').trigger('focus'), 200);
 })();
 </script>
 @endpush

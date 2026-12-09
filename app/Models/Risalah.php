@@ -264,16 +264,6 @@ class Risalah extends Model
         return $this->hasOne(UrutanPembicara::class);
     }
 
-    /** Pencatat urutan pembicara: perekam yang bertugas di rapat ini, atau admin */
-    public function bolehCatatPembicaraOleh(?Anggota $user): bool
-    {
-        if (! $user) {
-            return false;
-        }
-
-        return $user->isAdmin() || $this->petugasPeran('perekam')->pluck('anggota_id')->filter()->map(fn ($i) => (int) $i)->contains((int) $user->id);
-    }
-
     public function petugasPeran(string $peran): \Illuminate\Support\Collection
     {
         return $this->petugasEfektif()->where('peran', $peran)->values();

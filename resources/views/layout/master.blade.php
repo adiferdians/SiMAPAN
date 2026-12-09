@@ -452,6 +452,194 @@
             };
             document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
         })();
+        // Input jam: pemilih jam kustom bergaya aplikasi (pengganti picker bawaan browser).
+        // Kotak menampilkan "09.30" dan bisa diketik (930, 9.30, 09:30); nilai yang dikirim
+        // tetap HH:MM dari input asli (id, name, .val() dan event change tidak berubah).
+        (function() {
+            const pad = n => String(n).padStart(2, '0');
+            const tampil = v => (v || '').slice(0, 5).replace(':', '.');
+            const urai = (t) => {
+                t = (t || '').trim().replace(/[.,;\s]/g, ':');
+                if (!t) return '';
+                let h, m;
+                if (/^\d{1,2}:\d{1,2}(:\d{1,2})?$/.test(t)) [h, m] = t.split(':').map(Number);
+                else if (/^\d{1,4}$/.test(t)) {
+                    if (t.length <= 2) { h = +t; m = 0; } else { h = +t.slice(0, t.length - 2); m = +t.slice(-2); }
+                } else return null;
+                if (h > 23 || m > 59) return null;
+                return pad(h) + ':' + pad(m);
+            };
+            let aktif = null; // { inp, alt, pop }
+
+            const tutup = () => {
+                if (!aktif) return;
+                aktif.pop.classList.remove('open');
+                aktif.alt.classList.remove('active');
+                const p = aktif.pop;
+                setTimeout(() => { if (!p.classList.contains('open')) p.hidden = true; }, 160);
+                aktif = null;
+            };
+            const posisikan = () => {
+                if (!aktif) return;
+                const r = aktif.alt.getBoundingClientRect(), p = aktif.pop;
+                if (!r.width && !r.height) return tutup();
+                const h = p.offsetHeight, w = p.offsetWidth;
+                const bawah = window.innerHeight - r.bottom;
+                p.style.top = ((bawah < h + 12 && r.top > bawah) ? r.top - h - 6 : r.bottom + 6) + 'px';
+                p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+            };
+            const tandai = (o) => {
+                const v = (o.inp.value || '').slice(0, 5), [h, m] = v ? v.split(':') : ['', ''];
+                o.pop.querySelectorAll('.tp-opsi').forEach(b => {
+                    const pilih = b.dataset.t === 'h' ? b.dataset.v === h : b.dataset.v === m;
+                    b.classList.toggle('selected', pilih);
+                });
+                o.pop.querySelector('.tp-nilai').textContent = v ? tampil(v) : '--.--';
+            };
+            const gulir = (o) => {
+                o.pop.querySelectorAll('.tp-kolom').forEach(k => {
+                    const s = k.querySelector('.selected');
+                    k.scrollTop = s ? s.offsetTop - k.clientHeight / 2 + s.offsetHeight / 2 : (k.dataset.t === 'h' ? k.querySelector('[data-v="08"]').offsetTop - 4 : 0);
+                });
+            };
+            const setel = (o, v, ubah = true) => {
+                if (o.inp.value === v) return tandai(o);
+                o.inp.value = v; // setter di bawah memperbarui kotak tampilan
+                tandai(o);
+                if (ubah) o.inp.dispatchEvent(new Event('change', { bubbles: true }));
+            };
+            const buka = (o) => {
+                if (aktif === o) return;
+                tutup();
+                aktif = o;
+                o.pop.hidden = false;
+                tandai(o);
+                posisikan();
+                gulir(o);
+                requestAnimationFrame(() => o.pop.classList.add('open'));
+                o.alt.classList.add('active');
+            };
+
+            const enhance = (inp) => {
+                if (inp._tp || !inp.parentNode) return;
+                // langkah: pembulatan "Sekarang" mengikuti atribut step (tanpa step = menit persis); daftar menit per 5
+                const langkah = Math.max(1, Math.round((+inp.getAttribute('step') || 60) / 60));
+                const grid = Math.max(5, langkah);
+                const alt = document.createElement('input');
+                alt.type = 'text';
+                alt.className = (inp.className + ' tp-alt-input').trim();
+                alt.id = inp.id ? inp.id + '_tp' : '';
+                alt.placeholder = inp.dataset.placeholder || '--.--';
+                alt.autocomplete = 'off';
+                alt.inputMode = 'numeric';
+                alt.maxLength = 5;
+                alt.disabled = inp.disabled;
+                alt.readOnly = inp.readOnly;
+                if (inp.title) alt.title = inp.title;
+                alt.value = tampil(inp.value);
+                inp.after(alt);
+                inp.classList.add('tp-asli');
+                inp.tabIndex = -1;
+                if (inp.id) document.querySelectorAll('label[for="' + inp.id + '"]').forEach(l => l.htmlFor = alt.id);
+
+                let jam = '', menit = '';
+                for (let h = 0; h < 24; h++) jam += `<button type="button" class="tp-opsi" data-t="h" data-v="${pad(h)}">${pad(h)}</button>`;
+                for (let m = 0; m < 60; m += grid) menit += `<button type="button" class="tp-opsi" data-t="m" data-v="${pad(m)}">${pad(m)}</button>`;
+                const pop = document.createElement('div');
+                pop.className = 'tp-pop';
+                pop.hidden = true;
+                pop.innerHTML = `<div class="tp-kepala"><span class="tp-nilai">--.--</span><span class="tp-ket">WIB</span></div>
+                    <div class="tp-label"><span>Jam</span><span>Menit</span></div>
+                    <div class="tp-isi"><div class="tp-kolom" data-t="h">${jam}</div><div class="tp-kolom" data-t="m">${menit}</div></div>
+                    <div class="fp-footer"><button type="button" class="fp-btn tp-hapus">Hapus</button><button type="button" class="fp-btn fp-today tp-kini">Sekarang</button></div>`;
+                document.body.appendChild(pop);
+                const o = { inp, alt, pop };
+                inp._tp = o;
+
+                pop.addEventListener('mousedown', e => e.preventDefault()); // fokus tetap di kotak
+                pop.addEventListener('click', (e) => {
+                    const b = e.target.closest('button');
+                    if (!b) return;
+                    if (b.classList.contains('tp-hapus')) { setel(o, ''); return tutup(); }
+                    if (b.classList.contains('tp-kini')) {
+                        const d = new Date();
+                        let m = Math.round(d.getMinutes() / langkah) * langkah, h = d.getHours();
+                        if (m >= 60) { m = 0; h = (h + 1) % 24; }
+                        setel(o, pad(h) + ':' + pad(m)); return tutup();
+                    }
+                    const [h, m] = (inp.value || '').slice(0, 5).split(':');
+                    if (b.dataset.t === 'h') setel(o, b.dataset.v + ':' + (m || '00'));
+                    else { setel(o, (h || '08') + ':' + b.dataset.v); tutup(); }
+                });
+
+                const terapkanKetikan = () => {
+                    const v = urai(alt.value);
+                    if (v === null) { alt.value = tampil(inp.value); return; }
+                    setel(o, v);
+                    alt.value = tampil(inp.value);
+                };
+                alt.addEventListener('focus', () => { if (!alt.readOnly) buka(o); });
+                alt.addEventListener('click', () => { if (!alt.readOnly && !alt.disabled) buka(o); });
+                alt.addEventListener('input', () => {
+                    alt.value = alt.value.replace(/[^\d.:]/g, '');
+                    const v = urai(alt.value);
+                    if (v && aktif === o) { // pratinjau di popup tanpa mengubah nilai
+                        const [h, m] = v.split(':');
+                        pop.querySelectorAll('.tp-opsi').forEach(b => b.classList.toggle('selected', b.dataset.v === (b.dataset.t === 'h' ? h : m)));
+                        pop.querySelector('.tp-nilai').textContent = tampil(v);
+                    }
+                });
+                alt.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); terapkanKetikan(); tutup(); }
+                    else if (e.key === 'Escape') { alt.value = tampil(inp.value); tutup(); }
+                    else if (e.key === 'Tab') tutup();
+                });
+                alt.addEventListener('blur', () => { terapkanKetikan(); tutup(); });
+
+                // disabled/readonly/required input asli ikut ke kotak tampilan
+                new MutationObserver(() => {
+                    alt.disabled = inp.disabled; alt.readOnly = inp.readOnly;
+                    if (alt.disabled && aktif === o) tutup();
+                }).observe(inp, { attributes: true, attributeFilter: ['disabled', 'readonly'] });
+            };
+
+            // Nilai diisi lewat script ($('#jam').val('09:30')) → kotak tampilan ikut diperbarui
+            const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+            Object.defineProperty(HTMLInputElement.prototype, 'value', {
+                configurable: true,
+                enumerable: desc.enumerable,
+                get() { return desc.get.call(this); },
+                set(v) {
+                    desc.set.call(this, v);
+                    const o = this._tp;
+                    if (o) { o.alt.value = tampil(desc.get.call(this)); if (aktif === o) tandai(o); }
+                }
+            });
+
+            document.addEventListener('mousedown', (e) => {
+                if (aktif && !aktif.pop.contains(e.target) && e.target !== aktif.alt) tutup();
+            }, true);
+            window.addEventListener('resize', posisikan);
+            document.addEventListener('scroll', (e) => { if (aktif && !aktif.pop.contains(e.target)) posisikan(); }, true);
+
+            const scan = (root) => {
+                if (root.matches && root.matches('input[type="time"]')) enhance(root);
+                root.querySelectorAll && root.querySelectorAll('input[type="time"]').forEach(enhance);
+            };
+            const start = () => {
+                scan(document);
+                new MutationObserver(muts => muts.forEach(m => {
+                    m.addedNodes.forEach(n => n.nodeType === 1 && scan(n));
+                    // input jam dibuang (modal/panel ditutup) → popup-nya ikut dibuang
+                    m.removedNodes.forEach(n => {
+                        if (n.nodeType !== 1) return;
+                        const daftar = n.matches('input[type="time"]') ? [n] : [...n.querySelectorAll('input[type="time"]')];
+                        daftar.forEach(i => { if (i._tp && !i.isConnected) { if (aktif === i._tp) tutup(); i._tp.pop.remove(); } });
+                    });
+                })).observe(document.body, { childList: true, subtree: true });
+            };
+            document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
+        })();
 
         $(function() {
             // Modal global: kembalikan ukuran default (modal-xl) setelah ditutup,

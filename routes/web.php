@@ -113,15 +113,20 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/impor-anggota-dpd', [AnggotaDpdController::class, 'formImpor']);
     Route::post('/anggota-dpd/impor', [AnggotaDpdController::class, 'impor']);
 
-    // Daftar urut pembicara per rapat
-    Route::get('/urutan-pembicara', [UrutanPembicaraController::class, 'index']);
-    Route::prefix('/urutan-pembicara/{risalah}')->whereNumber('risalah')->group(function () {
+    // Daftar urut pembicara: dokumen mandiri (risalah opsional), dikenali dari kunci
+    Route::get('/urutan-pembicara', [UrutanPembicaraController::class, 'baru']);
+    Route::get('/urutan-pembicara/dokumen', [UrutanPembicaraController::class, 'daftar']);
+    Route::get('/urutan-pembicara/rapat', [UrutanPembicaraController::class, 'rapat']);
+    Route::get('/urutan-pembicara/narasumber', [UrutanPembicaraController::class, 'narasumber']);
+    Route::prefix('/urutan-pembicara/{kunci}')->where(['kunci' => '[A-Za-z0-9_-]{8,40}'])->group(function () {
         Route::get('/', [UrutanPembicaraController::class, 'show']);
         Route::get('/data', [UrutanPembicaraController::class, 'data']);
         Route::post('/kepala', [UrutanPembicaraController::class, 'simpanKepala']);
+        Route::post('/ambil-risalah', [UrutanPembicaraController::class, 'ambilRisalah']);
         Route::post('/baris', [UrutanPembicaraController::class, 'simpanBaris']);
         Route::post('/baris/hapus', [UrutanPembicaraController::class, 'hapusBaris']);
         Route::post('/urutkan', [UrutanPembicaraController::class, 'urutkan']);
+        Route::post('/hapus', [UrutanPembicaraController::class, 'hapus']);
         Route::get('/docx', [UrutanPembicaraController::class, 'docx']);
         Route::get('/pdf', [UrutanPembicaraController::class, 'pdf']);
     });

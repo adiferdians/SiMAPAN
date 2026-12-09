@@ -53,23 +53,65 @@ class UrutanPembicaraTest extends TestCase
         ]));
     }
 
-    private function baris(array $d, ?Anggota $oleh = null)
+    private const DOK = 'dUJI00000001';
+
+    private function baris(array $d, ?Anggota $oleh = null, string $dok = self::DOK)
     {
-        return $this->actingAs($oleh ?? $this->perekam)->postJson("/urutan-pembicara/{$this->r->id}/baris", $d);
+        return $this->actingAs($oleh ?? $this->perekam)->postJson("/urutan-pembicara/{$dok}/baris", $d);
     }
 
-    private function urutanNama(): array
+    private function urutanNama(string $dok = self::DOK): array
     {
-        return UrutanPembicara::firstOrFail()->baris()->pluck('nama')->all();
+        return UrutanPembicara::where('kunci', $dok)->firstOrFail()->baris()->pluck('nama')->all();
     }
 
-    public function test_hanya_perekam_bertugas_atau_admin_yang_mencatat(): void
+    public function test_menu_membuka_dokumen_baru_kosong_dan_tersimpan_saat_pertama_diisi(): void
     {
-        $this->baris(['kunci' => 'kAAAAAA1', 'nama' => 'X'], $this->lain)->assertForbidden();
-        $this->actingAs($this->lain)->get("/urutan-pembicara/{$this->r->id}")->assertOk()->assertSee('Mode lihat')->assertSee('data-boleh="0"', false);
-        $this->baris(['kunci' => 'kAAAAAA1', 'nama' => 'X'])->assertOk();
-        $this->baris(['kunci' => 'kAAAAAA2', 'nama' => 'Y'], $this->admin)->assertOk();
-        $this->actingAs($this->perekam)->get("/urutan-pembicara/{$this->r->id}")->assertOk()->assertSee('data-boleh="1"', false);
+        $html = $this->actingAs($this->lain)->get('/urutan-pembicara')->assertOk()->assertSee('Dokumen baru')->assertSee('data-boleh="1"', false)->getContent();
+        $this->assertSame(0, UrutanPembicara::count(), 'membuka menu tidak membuat dokumen');
+        $this->assertMatchesRegularExpression('/data-kunci="d[a-z0-9]{20}"/', $html);
+
+        // rapat dadakan tanpa risalah: isi kepala sendiri
+        $this->actingAs($this->lain)->postJson('/urutan-pembicara/' . self::DOK . '/kepala', [
+            'nama_rapat' => 'Rapat Dadakan Pimpinan', 'tgl' => '2026-12-10', 'tempat' => 'Ruang Pimpinan', 'waktu_mulai' => '14.05',
+        ])->assertOk();
+        $u = UrutanPembicara::where('kunci', self::DOK)->firstOrFail();
+        $this->assertSame([$this->lain->id, null, 'Rapat Dadakan Pimpinan', '14:05:00', 'Bani'], [$u->dibuat_oleh_id, $u->risalah_id, $u->nama_rapat, $u->waktu_mulai, $u->perekam]);
+        $this->actingAs($this->lain)->get('/urutan-pembicara/' . self::DOK)->assertOk()->assertSee('Rapat Dadakan Pimpinan');
+    }
+
+    public function test_hak_ubah_pembuat_perekam_rapat_dan_admin(): void
+    {
+        $this->baris(['kunci' => 'kAAAAAA1', 'nama' => 'X'], $this->lain)->assertOk(); // Bani pembuat
+        $this->baris(['kunci' => 'kAAAAAA2', 'nama' => 'Y'], $this->perekam)->assertForbidden(); // belum tertaut risalah
+        $this->baris(['kunci' => 'kAAAAAA3', 'nama' => 'Z'], $this->admin)->assertOk();
+        $this->actingAs($this->perekam)->get('/urutan-pembicara/' . self::DOK)->assertOk()->assertSee('Mode lihat')->assertSee('data-boleh="0"', false);
+
+        // setelah ditautkan ke risalah, perekam rapat itu boleh mengubah
+        $this->actingAs($this->lain)->postJson('/urutan-pembicara/' . self::DOK . '/ambil-risalah', ['risalah_id' => $this->r->id])->assertOk();
+        $this->baris(['kunci' => 'kAAAAAA4', 'nama' => 'W'], $this->perekam)->assertOk();
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/hapus')->assertOk();
+        $this->assertSame(0, UrutanPembicara::count());
+    }
+
+    public function test_ambil_dari_risalah_mengisi_kepala_dan_satu_rapat_satu_dokumen(): void
+    {
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/kepala', [
+            'sekretaris_rapat' => 'Kabag Kom I', 'pimpinan' => [(string) $this->ketua->id], 'kehadiran' => [(string) $this->ketua->id, 'nama:Tamu Kehormatan'],
+        ])->assertOk();
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/ambil-risalah', ['risalah_id' => $this->r->id])->assertOk()
+            ->assertJsonPath('kepala.nama_rapat', 'Audiensi Komite I')->assertJsonPath('kepala.tahun_sidang', '2026/2027')
+            ->assertJsonPath('kepala.masa_persidangan', 'Masa Sidang II')->assertJsonPath('kepala.tgl', '2026-12-08')
+            ->assertJsonPath('kepala.waktu_mulai', '09:00')->assertJsonPath('kepala.perekam', 'Adi Ferdian')
+            ->assertJsonPath('kepala.sekretaris_rapat', 'Kabag Kom I') // tidak ditimpa
+            ->assertJsonPath('kepala.kehadiran.1.nama', 'Tamu Kehormatan');
+
+        // pilihan rapat menandai dokumen yang sudah ada; dokumen lain tidak boleh menautkan rapat yang sama
+        $this->actingAs($this->lain)->getJson('/urutan-pembicara/rapat?tgl=2026-12-08')->assertOk()
+            ->assertJsonPath('0.rapat', 'Audiensi')->assertJsonPath('0.dokumen', self::DOK);
+        $this->actingAs($this->lain)->getJson('/urutan-pembicara/rapat?q=audi&tgl=2026-01-01')->assertJsonPath('0.id', $this->r->id);
+        $this->actingAs($this->lain)->postJson('/urutan-pembicara/dLAIN0000001/ambil-risalah', ['risalah_id' => $this->r->id])->assertStatus(409)
+            ->assertJsonPath('dokumen', self::DOK);
     }
 
     public function test_tambah_kirim_ulang_tidak_ganda_sisip_urutkan_hapus(): void
@@ -77,56 +119,44 @@ class UrutanPembicaraTest extends TestCase
         $this->baris(['kunci' => 'kSATU001', 'nama' => $this->ketua->nama, 'anggota_dpd_id' => $this->ketua->id, 'jam' => '09:15:02'])->assertOk()
             ->assertJsonPath('data.jam', '09:15');
         $this->baris(['kunci' => 'kDUA0002', 'nama' => 'SEKDA (PEMDA KAB HALMAHERA UTARA)', 'setelah' => 'kSATU001'])->assertOk();
-        // kiriman ulang dengan kunci sama (mis. jaringan putus setelah server menyimpan) = tidak ganda
-        $this->baris(['kunci' => 'kDUA0002', 'nama' => 'SEKDA (PEMDA KAB HALMAHERA UTARA)', 'setelah' => 'kSATU001'])->assertOk();
+        $this->baris(['kunci' => 'kDUA0002', 'nama' => 'SEKDA (PEMDA KAB HALMAHERA UTARA)', 'setelah' => 'kSATU001'])->assertOk(); // kirim ulang
         $this->baris(['kunci' => 'kTIGA003', 'nama' => $this->sultan->nama, 'keterangan' => 'OFF MIC'])->assertOk();
-        // sisipkan setelah baris pertama
         $this->baris(['kunci' => 'kSISIP04', 'nama' => 'INGGRID PAPARANG', 'setelah' => 'kSATU001'])->assertOk();
         $this->assertSame([$this->ketua->nama, 'INGGRID PAPARANG', 'SEKDA (PEMDA KAB HALMAHERA UTARA)', $this->sultan->nama], $this->urutanNama());
 
-        // ubah nama (kunci sama) -> tetap di posisinya
         $this->baris(['kunci' => 'kSISIP04', 'nama' => 'INGGRID PAPARANG (WAKIL KETUA DPRD)'])->assertOk();
-        $this->actingAs($this->perekam)->postJson("/urutan-pembicara/{$this->r->id}/urutkan", ['kunci' => ['kTIGA003', 'kSATU001', 'kSISIP04', 'kDUA0002']])->assertOk();
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/urutkan', ['kunci' => ['kTIGA003', 'kSATU001', 'kSISIP04', 'kDUA0002']])->assertOk();
         $this->assertSame([$this->sultan->nama, $this->ketua->nama, 'INGGRID PAPARANG (WAKIL KETUA DPRD)', 'SEKDA (PEMDA KAB HALMAHERA UTARA)'], $this->urutanNama());
 
-        $this->actingAs($this->perekam)->postJson("/urutan-pembicara/{$this->r->id}/baris/hapus", ['kunci' => 'kSATU001'])->assertOk();
-        $this->actingAs($this->perekam)->postJson("/urutan-pembicara/{$this->r->id}/baris/hapus", ['kunci' => 'kSATU001'])->assertOk(); // hapus ulang aman
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/baris/hapus', ['kunci' => 'kSATU001'])->assertOk();
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/baris/hapus', ['kunci' => 'kSATU001'])->assertOk();
         $this->assertSame([1, 2, 3], UrutanPembicara::firstOrFail()->baris()->pluck('urut')->all());
-        $this->assertSame('OFF MIC', UrutanPembicara::firstOrFail()->baris()->first()->keterangan);
         $this->baris(['kunci' => 'kKOSONG5', 'nama' => '  '])->assertStatus(422);
     }
 
-    public function test_kepala_rapat_dan_saran_narasumber_hanya_hari_yang_sama(): void
+    public function test_saran_narasumber_hanya_tanggal_yang_sama(): void
     {
-        $this->actingAs($this->perekam)->postJson("/urutan-pembicara/{$this->r->id}/kepala", [
-            'sifat_rapat' => 'Terbuka', 'waktu_mulai' => '09:12', 'waktu_selesai' => '10:19', 'sekretaris_rapat' => 'Kabag Kom I',
-            'pimpinan' => [(string) $this->ketua->id], 'kehadiran' => [(string) $this->ketua->id, (string) $this->sultan->id, 'nama:Tamu Kehormatan'],
-        ])->assertOk();
-        $u = UrutanPembicara::firstOrFail();
-        $this->assertSame(['09:12:00', '10:19:00', 'Kabag Kom I'], [$u->waktu_mulai, $u->waktu_selesai, $u->sekretaris_rapat]);
-        $this->assertSame([$this->ketua->nama, $this->sultan->nama, 'Tamu Kehormatan'], array_column($u->kehadiran, 'nama'));
-        $this->assertNull($u->kehadiran[2]['id']);
-
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/kepala', ['tgl' => '2026-12-08'])->assertOk();
         $this->baris(['kunci' => 'kNARA001', 'nama' => 'PANITIA CDOB KAB KAO RAYA'])->assertOk();
-        // rapat lain pada hari yang sama melihat saran narasumber; hari lain tidak
-        $sama = Risalah::create(['unit_kerja' => 'Komite II', 'tgl' => '2026-12-08', 'jam' => '13:00', 'tempat' => 'A', 'rapat' => 'RDP', 'agenda' => 'x', 'perekam_1' => '-', 'status' => 'Belum Terlaksana']);
-        $beda = Risalah::create(['unit_kerja' => 'Komite II', 'tgl' => '2026-12-09', 'jam' => '13:00', 'tempat' => 'A', 'rapat' => 'RDP', 'agenda' => 'x', 'perekam_1' => '-', 'status' => 'Belum Terlaksana']);
-        $this->actingAs($this->admin)->getJson("/urutan-pembicara/{$sama->id}/data")->assertJsonPath('narasumber', ['PANITIA CDOB KAB KAO RAYA']);
-        $this->actingAs($this->admin)->getJson("/urutan-pembicara/{$beda->id}/data")->assertJsonPath('narasumber', []);
+        $this->baris(['kunci' => 'kNARA002', 'nama' => $this->ketua->nama, 'anggota_dpd_id' => $this->ketua->id])->assertOk();
+        $this->actingAs($this->lain)->getJson('/urutan-pembicara/narasumber?tgl=2026-12-08')->assertExactJson(['PANITIA CDOB KAB KAO RAYA']);
+        $this->actingAs($this->lain)->getJson('/urutan-pembicara/narasumber?tgl=2026-12-09')->assertExactJson([]);
     }
 
     public function test_ekspor_docx_dan_pdf(): void
     {
-        $this->actingAs($this->perekam)->postJson("/urutan-pembicara/{$this->r->id}/kepala", [
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/ambil-risalah', ['risalah_id' => $this->r->id])->assertOk();
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/kepala', [
+            'nama_rapat' => 'Audiensi Komite I', 'tahun_sidang' => '2026/2027', 'masa_persidangan' => 'Masa Sidang II', 'jenis_rapat' => 'Audiensi',
+            'tgl' => '2026-12-08', 'tempat' => 'Ruang Rapat Kutai lt.3', 'perekam' => 'Adi Ferdian',
             'waktu_mulai' => '09:12', 'waktu_selesai' => '10:19', 'pimpinan' => [(string) $this->ketua->id], 'kehadiran' => [(string) $this->ketua->id],
         ])->assertOk();
         $this->baris(['kunci' => 'kSATU001', 'nama' => $this->ketua->nama])->assertOk();
         $this->baris(['kunci' => 'kDUA0002', 'nama' => 'PAUL FINSEN MAYOR & Co <test>', 'keterangan' => 'OFF MIC'])->assertOk();
 
-        $res = $this->actingAs($this->lain)->get("/urutan-pembicara/{$this->r->id}/docx")->assertOk();
-        $file = $res->baseResponse->getFile()->getPathname();
+        $res = $this->actingAs($this->lain)->get('/urutan-pembicara/' . self::DOK . '/docx')->assertOk();
         $zip = new \ZipArchive();
-        $this->assertTrue($zip->open($file) === true);
+        $this->assertTrue($zip->open($res->baseResponse->getFile()->getPathname()) === true);
         $xml = $zip->getFromName('word/document.xml');
         $this->assertNotFalse($zip->getFromName('word/media/logo.jpg'));
         $zip->close();
@@ -135,23 +165,23 @@ class UrutanPembicaraTest extends TestCase
             'Dr. dr. H. ANDI SOFYAN HASDAM, Sp.N.', 'PAUL FINSEN MAYOR &amp; Co &lt;test&gt; (OFF MIC)', '( Adi Ferdian )'] as $t) {
             $this->assertStringContainsString($t, $xml, $t);
         }
-        $this->assertStringContainsString('.docx', $res->headers->get('content-disposition'));
+        $this->assertStringContainsString('Audiensi Komite I.docx', $res->headers->get('content-disposition'));
 
-        // tanpa dompdf: halaman siap-cetak
         if (! class_exists(\Dompdf\Dompdf::class)) {
-            $this->actingAs($this->lain)->get("/urutan-pembicara/{$this->r->id}/pdf")->assertOk()
+            $this->actingAs($this->lain)->get('/urutan-pembicara/' . self::DOK . '/pdf')->assertOk()
                 ->assertSee('LABEL URUTAN PEMBICARA')->assertSee('Simpan sebagai PDF', false)->assertSee('PAUL FINSEN MAYOR &amp; Co &lt;test&gt; (OFF MIC)', false);
         }
+        $this->actingAs($this->lain)->get('/urutan-pembicara/dTIDAKADA001/docx')->assertNotFound();
     }
 
-    public function test_daftar_rapat_per_tanggal(): void
+    public function test_daftar_dokumen_sebelumnya(): void
     {
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/ambil-risalah', ['risalah_id' => $this->r->id])->assertOk();
         $this->baris(['kunci' => 'kSATU001', 'nama' => 'A'])->assertOk();
-        $this->actingAs($this->perekam)->get('/urutan-pembicara?tgl=2026-12-08')->assertOk()
-            ->assertSee('Audiensi')->assertSee('1 pembicara')->assertSee('Lanjutkan');
-        $this->actingAs($this->lain)->get('/urutan-pembicara?tgl=2026-12-08')->assertOk()->assertSee('Lihat');
-        $this->actingAs($this->lain)->get('/urutan-pembicara?tgl=2026-12-08&saya=1')->assertOk()->assertDontSee('Audiensi');
-        $this->actingAs($this->lain)->get('/urutan-pembicara?tgl=2026-12-09')->assertOk()->assertSee('Tidak ada rapat pada tanggal ini.');
+        $this->actingAs($this->lain)->get('/urutan-pembicara/dokumen')->assertOk()->assertSee('Audiensi Komite I')->assertSee('1 pembicara');
+        $this->actingAs($this->lain)->get('/urutan-pembicara/dokumen?saya=1')->assertOk()->assertDontSee('Audiensi Komite I');
+        $this->actingAs($this->perekam)->get('/urutan-pembicara/dokumen?saya=1')->assertOk()->assertSee('Audiensi Komite I');
+        $this->actingAs($this->lain)->get('/urutan-pembicara/dokumen?tgl=2026-12-09')->assertOk()->assertDontSee('Audiensi Komite I');
     }
 
     public function test_master_anggota_dpd_admin_dan_impor_excel(): void

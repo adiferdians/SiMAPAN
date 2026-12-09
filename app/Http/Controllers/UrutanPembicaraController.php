@@ -12,61 +12,102 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
- * Daftar urut pembicara per rapat. Dicatat oleh perekam yang bertugas (atau admin);
- * pengguna lain hanya melihat & mengunduh. Setiap perubahan langsung disimpan per baris
- * (dikenali lewat "kunci" dari browser, sehingga kiriman ulang tidak membuat baris ganda).
+ * Daftar urut pembicara sebagai dokumen mandiri. Menu langsung membuka dokumen baru yang kosong;
+ * kepala rapat bisa diambil dari risalah (opsional, untuk rapat dadakan boleh diketik sendiri).
+ * Dokumen dikenali dari "kunci" buatan browser, sehingga dokumen baru tersimpan walau sempat offline.
+ * Ubah: pembuat, perekam rapat yang ditautkan, atau admin. Lainnya hanya melihat & mengunduh.
  */
 class UrutanPembicaraController extends Controller
 {
-    /** Daftar rapat per tanggal (default hari ini) */
-    public function index(Request $request)
+    private const POLA_KUNCI = '/^[A-Za-z0-9_-]{8,40}$/';
+
+    /** Dokumen baru (kosong) */
+    public function baru()
     {
-        $tgl = $this->tanggal($request->query('tgl'));
+        return $this->editor(new UrutanPembicara(['kunci' => 'd' . Str::lower(Str::random(20)), 'sifat_rapat' => 'Terbuka']));
+    }
+
+    public function show(string $kunci)
+    {
+        // dokumen yang belum sempat tersimpan (antrean masih di browser) dibuka sebagai dokumen baru berkunci sama
+        $u = UrutanPembicara::where('kunci', $kunci)->first() ?? new UrutanPembicara(['kunci' => $kunci, 'sifat_rapat' => 'Terbuka']);
+
+        return $this->editor($u);
+    }
+
+    /** Daftar dokumen sebelumnya */
+    public function daftar(Request $request)
+    {
         $saya = Auth::user();
-        $hanyaSaya = $request->boolean('saya');
+        $cari = trim((string) $request->query('cari', ''));
+        $tgl = $request->query('tgl');
 
-        $rapat = Risalah::with(['petugas', 'urutanPembicara' => fn ($q) => $q->withCount('baris')])
-            ->whereDate('tgl', $tgl)
-            ->when($hanyaSaya, fn ($q) => $q->whereHas('petugas', fn ($p) => $p->where('peran', 'perekam')->where('anggota_id', $saya->id)))
-            ->orderBy('jam')->get();
+        $dok = UrutanPembicara::query()->with('pembuat:id,nama')->withCount('baris')
+            ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w->where('nama_rapat', 'like', "%{$cari}%")->orWhere('tempat', 'like', "%{$cari}%")->orWhere('acara', 'like', "%{$cari}%")))
+            ->when($tgl, fn ($q) => $q->whereDate('tgl', $tgl))
+            ->when($request->boolean('saya'), fn ($q) => $q->where(fn ($w) => $w->where('dibuat_oleh_id', $saya->id)
+                ->orWhereHas('risalah.petugas', fn ($p) => $p->where('peran', 'perekam')->where('anggota_id', $saya->id))))
+            ->orderByDesc('tgl')->orderByDesc('updated_at')
+            ->paginate(20)->withQueryString();
 
-        return view('content.urutanPembicara.index', [
-            'tgl'       => Carbon::parse($tgl),
-            'rapat'     => $rapat,
-            'hanyaSaya' => $hanyaSaya,
-            'saya'      => $saya,
-        ]);
+        return view('content.urutanPembicara.daftar', ['dok' => $dok, 'cari' => $cari, 'tgl' => $tgl, 'hanyaSaya' => $request->boolean('saya')]);
     }
 
-    /** Halaman pencatatan */
-    public function show(Risalah $risalah)
+    /** Pilihan rapat untuk "Ambil dari risalah" */
+    public function rapat(Request $request): JsonResponse
     {
-        $u = $risalah->urutanPembicara;
+        $q = trim((string) $request->query('q', ''));
+        $tgl = $this->tanggal($request->query('tgl'));
 
-        return view('content.urutanPembicara.catat', [
-            'r'      => $risalah,
-            'u'      => $u,
-            'kepala' => DokumenUrutanPembicara::kepala($risalah, $u),
-            'data'   => $this->dataJson($risalah),
-            'boleh'  => $risalah->bolehCatatPembicaraOleh(Auth::user()),
-        ]);
+        // tanpa kata kunci: rapat pada tanggal terpilih; dengan kata kunci: semua tanggal, terbaru dulu
+        $rapat = Risalah::with(['petugas', 'urutanPembicara:id,risalah_id,kunci'])
+            ->when($q === '', fn ($w) => $w->whereDate('tgl', $tgl)->orderBy('jam'))
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('rapat', 'like', "%{$q}%")->orWhere('unit_kerja', 'like', "%{$q}%")->orWhere('tempat', 'like', "%{$q}%"))
+                ->orderByDesc('tgl')->orderBy('jam'))
+            ->limit(30)->get();
+
+        return response()->json($rapat->map(fn ($r) => [
+            'id'       => $r->id,
+            'tgl'      => Carbon::parse($r->tgl)->locale('id')->isoFormat('ddd, D MMM YYYY'),
+            'jam'      => substr((string) $r->jam, 0, 5),
+            'rapat'    => $r->rapat,
+            'unit'     => $r->unit_kerja,
+            'tempat'   => $r->tempat,
+            'perekam'  => $r->petugasPeran('perekam')->pluck('nama')->implode(', '),
+            'dokumen'  => $r->urutanPembicara?->kunci,
+        ])->values());
     }
 
-    public function data(Risalah $risalah): JsonResponse
+    public function data(string $kunci): JsonResponse
     {
-        return response()->json($this->dataJson($risalah));
+        return response()->json($this->dataJson($this->dokumen($kunci)));
     }
 
-    public function simpanKepala(Request $request, Risalah $risalah): JsonResponse
+    /** Saran narasumber (nama di luar master) dari dokumen lain pada tanggal yang sama */
+    public function narasumber(Request $request): JsonResponse
     {
-        $this->wajibPencatat($risalah);
+        return response()->json($this->saranNarasumber($request->query('tgl')));
+    }
+
+    public function simpanKepala(Request $request, string $kunci): JsonResponse
+    {
+        $u = $this->dokumenUntukUbah($kunci);
         if ($error = $this->validateJson($request->all(), [
+            'nama_rapat'       => 'nullable|string|max:255',
+            'tahun_sidang'     => 'nullable|string|max:20',
+            'masa_persidangan' => 'nullable|string|max:60',
+            'jenis_rapat'      => 'nullable|string|max:255',
             'sifat_rapat'      => 'nullable|in:' . implode(',', UrutanPembicara::SIFAT),
+            'tgl'              => 'nullable|date',
+            'tempat'           => 'nullable|string|max:255',
             'waktu_mulai'      => ['nullable', 'regex:/^\d{1,2}[:.]\d{2}$/'],
             'waktu_selesai'    => ['nullable', 'regex:/^\d{1,2}[:.]\d{2}$/'],
+            'acara'            => 'nullable|string|max:5000',
             'sekretaris_rapat' => 'nullable|string|max:255',
+            'perekam'          => 'nullable|string|max:255',
             'pimpinan'         => 'nullable|array|max:30',
             'pimpinan.*'       => 'string|max:255',
             'kehadiran'        => 'nullable|array|max:200',
@@ -75,27 +116,54 @@ class UrutanPembicaraController extends Controller
             return $error;
         }
 
-        $u = UrutanPembicara::firstOrCreate(['risalah_id' => $risalah->id]);
-        $u->fill([
+        $teks = fn ($k) => trim((string) $request->input($k)) ?: null;
+        $isi = [
+            'nama_rapat'       => $teks('nama_rapat'),
+            'tahun_sidang'     => $teks('tahun_sidang'),
+            'masa_persidangan' => $teks('masa_persidangan'),
+            'jenis_rapat'      => $teks('jenis_rapat'),
             'sifat_rapat'      => $request->sifat_rapat ?: 'Terbuka',
+            'tgl'              => $request->tgl ?: null,
+            'tempat'           => $teks('tempat'),
             'waktu_mulai'      => $this->jam($request->waktu_mulai),
             'waktu_selesai'    => $this->jam($request->waktu_selesai),
-            'sekretaris_rapat' => trim((string) $request->sekretaris_rapat) ?: null,
+            'acara'            => $teks('acara'),
+            'sekretaris_rapat' => $teks('sekretaris_rapat'),
+            'perekam'          => $teks('perekam'),
             'pimpinan'         => $this->daftarOrang($request->input('pimpinan', [])),
             'kehadiran'        => $this->daftarOrang($request->input('kehadiran', [])),
-            'diubah_oleh'      => Auth::user()->nama,
-        ])->save();
+        ];
+        // hanya kolom yang dikirim yang diubah
+        $u->fill(array_intersect_key($isi, $request->all()) + ['diubah_oleh' => Auth::user()->nama])->save();
 
         return $this->ok('Kepala rapat disimpan', ['diperbarui' => $u->updated_at->toIso8601String()]);
+    }
+
+    /** Tautkan ke risalah & salin kepala rapatnya (pimpinan, kehadiran, sekretaris, sifat, jam selesai tetap) */
+    public function ambilRisalah(Request $request, string $kunci): JsonResponse
+    {
+        $request->validate(['risalah_id' => 'required|integer|exists:risalahs,id']);
+        $u = $this->dokumenUntukUbah($kunci);
+        $r = Risalah::findOrFail($request->risalah_id);
+        $lain = UrutanPembicara::where('risalah_id', $r->id)->where('kunci', '!=', $u->kunci)->value('kunci');
+        if ($lain) {
+            return response()->json(['success' => false, 'dokumen' => $lain, 'messages' => 'Rapat ini sudah punya daftar urut pembicara.'], 409);
+        }
+
+        $u->fill(DokumenUrutanPembicara::dariRisalah($r) + ['risalah_id' => $r->id, 'diubah_oleh' => Auth::user()->nama]);
+        $u->waktu_mulai = $this->jam($u->waktu_mulai);
+        $u->save();
+
+        return response()->json($this->dataJson($u->fresh()));
     }
 
     /**
      * Tambah atau ubah satu baris (dikenali dari kunci). Baris baru diletakkan setelah
      * baris "setelah" (kunci), atau di akhir bila kosong; "awal" = di posisi pertama.
      */
-    public function simpanBaris(Request $request, Risalah $risalah): JsonResponse
+    public function simpanBaris(Request $request, string $kunci): JsonResponse
     {
-        $this->wajibPencatat($risalah);
+        $u = $this->dokumenUntukUbah($kunci);
         if ($error = $this->validateJson($request->all(), [
             'kunci'          => ['required', 'regex:/^[A-Za-z0-9_-]{6,40}$/'],
             'nama'           => 'required|string|max:500',
@@ -107,8 +175,7 @@ class UrutanPembicaraController extends Controller
             return $error;
         }
 
-        $baris = DB::transaction(function () use ($request, $risalah) {
-            $u = UrutanPembicara::firstOrCreate(['risalah_id' => $risalah->id]);
+        $baris = DB::transaction(function () use ($request, $u) {
             $data = [
                 'nama'           => preg_replace('/\s+/u', ' ', trim($request->nama)),
                 'anggota_dpd_id' => $request->anggota_dpd_id ?: null,
@@ -125,11 +192,7 @@ class UrutanPembicaraController extends Controller
                     $urut = $acuan->urut + 1;
                 }
                 $u->baris()->where('urut', '>=', $urut)->increment('urut');
-                $b = $u->baris()->create($data + [
-                    'kunci' => $request->kunci,
-                    'urut'  => $urut,
-                    'jam'   => $request->jam ?: now()->format('H:i:s'),
-                ]);
+                $b = $u->baris()->create($data + ['kunci' => $request->kunci, 'urut' => $urut, 'jam' => $request->jam ?: now()->format('H:i:s')]);
             }
             $u->forceFill(['diubah_oleh' => Auth::user()->nama])->touch();
 
@@ -139,60 +202,63 @@ class UrutanPembicaraController extends Controller
         return $this->ok('Baris disimpan', $this->barisJson($baris));
     }
 
-    public function hapusBaris(Request $request, Risalah $risalah): JsonResponse
+    public function hapusBaris(Request $request, string $kunci): JsonResponse
     {
-        $this->wajibPencatat($risalah);
+        $u = $this->dokumenUntukUbah($kunci);
         $request->validate(['kunci' => ['required', 'regex:/^[A-Za-z0-9_-]{6,40}$/']]);
-        $u = $risalah->urutanPembicara;
-        if ($u) {
-            $u->baris()->where('kunci', $request->kunci)->delete(); // sudah terhapus = tetap sukses
-            $u->rapikanUrut();
-            $u->forceFill(['diubah_oleh' => Auth::user()->nama])->touch();
-        }
+        $u->baris()->where('kunci', $request->kunci)->delete(); // sudah terhapus = tetap sukses
+        $u->rapikanUrut();
+        $u->forceFill(['diubah_oleh' => Auth::user()->nama])->touch();
 
         return $this->ok('Baris dihapus');
     }
 
     /** Urutan baru (daftar kunci lengkap dari atas ke bawah) */
-    public function urutkan(Request $request, Risalah $risalah): JsonResponse
+    public function urutkan(Request $request, string $kunci): JsonResponse
     {
-        $this->wajibPencatat($risalah);
+        $u = $this->dokumenUntukUbah($kunci);
         $request->validate(['kunci' => 'required|array|max:2000', 'kunci.*' => ['regex:/^[A-Za-z0-9_-]{6,40}$/']]);
-        $u = $risalah->urutanPembicara;
-        if ($u) {
-            DB::transaction(function () use ($u, $request) {
-                $posisi = array_flip(array_values($request->kunci));
-                $sisa = count($posisi);
-                foreach ($u->baris()->get(['id', 'kunci', 'urut']) as $b) {
-                    $urut = isset($posisi[$b->kunci]) ? $posisi[$b->kunci] + 1 : ++$sisa; // baris tak dikenal ke bawah
-                    if ($b->urut !== $urut) {
-                        UrutanPembicaraBaris::whereKey($b->id)->update(['urut' => $urut]);
-                    }
+        DB::transaction(function () use ($u, $request) {
+            $posisi = array_flip(array_values($request->kunci));
+            $sisa = count($posisi);
+            foreach ($u->baris()->get(['id', 'kunci', 'urut']) as $b) {
+                $urut = isset($posisi[$b->kunci]) ? $posisi[$b->kunci] + 1 : ++$sisa; // baris tak dikenal ke bawah
+                if ($b->urut !== $urut) {
+                    UrutanPembicaraBaris::whereKey($b->id)->update(['urut' => $urut]);
                 }
-            });
-            $u->rapikanUrut();
-            $u->forceFill(['diubah_oleh' => Auth::user()->nama])->touch();
-        }
+            }
+        });
+        $u->rapikanUrut();
+        $u->forceFill(['diubah_oleh' => Auth::user()->nama])->touch();
 
         return $this->ok('Urutan disimpan');
     }
 
-    public function docx(Risalah $risalah)
+    public function hapus(string $kunci): JsonResponse
     {
-        $dok = new DokumenUrutanPembicara($risalah);
-        $path = $dok->docx();
+        $u = $this->dokumen($kunci);
+        abort_unless($u->bolehUbahOleh(Auth::user()), 403, 'Anda tidak dapat menghapus dokumen ini.');
+        $u->delete();
 
-        return response()->download($path, $dok->namaFile('docx'), [
+        return $this->ok('Dokumen dihapus');
+    }
+
+    public function docx(string $kunci)
+    {
+        $dok = new DokumenUrutanPembicara($this->dokumen($kunci));
+
+        return response()->download($dok->docx(), $dok->namaFile('docx'), [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         ])->deleteFileAfterSend(true);
     }
 
     /** PDF langsung bila dompdf terpasang; bila tidak, halaman siap-cetak (Simpan sebagai PDF) */
-    public function pdf(Request $request, Risalah $risalah)
+    public function pdf(Request $request, string $kunci)
     {
-        $dok = new DokumenUrutanPembicara($risalah);
-        $html = $dok->html(! class_exists(\Dompdf\Dompdf::class));
-        if (! class_exists(\Dompdf\Dompdf::class) || $request->boolean('cetak')) {
+        $dok = new DokumenUrutanPembicara($this->dokumen($kunci));
+        $adaDompdf = class_exists(\Dompdf\Dompdf::class);
+        $html = $dok->html(! $adaDompdf || $request->boolean('cetak'));
+        if (! $adaDompdf || $request->boolean('cetak')) {
             return response($html);
         }
         $pdf = new \Dompdf\Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'Helvetica']);
@@ -208,36 +274,84 @@ class UrutanPembicaraController extends Controller
 
     // ===================================================================
 
-    private function dataJson(Risalah $risalah): array
+    private function editor(UrutanPembicara $u)
     {
-        $u = $risalah->urutanPembicara()->with('baris')->first();
-        $tgl = Carbon::parse($risalah->tgl)->toDateString();
+        return view('content.urutanPembicara.catat', [
+            'u'     => $u,
+            'data'  => $this->dataJson($u),
+            'boleh' => $u->bolehUbahOleh(Auth::user()),
+        ]);
+    }
 
-        // narasumber (nama di luar master) hanya dari rapat pada hari yang sama
-        $narasumber = UrutanPembicaraBaris::query()
-            ->whereNull('anggota_dpd_id')
-            ->whereHas('urutan.risalah', fn ($q) => $q->whereDate('tgl', $tgl))
-            ->distinct()->orderBy('nama')->limit(200)->pluck('nama')->values();
+    private function dokumen(string $kunci): UrutanPembicara
+    {
+        abort_unless(preg_match(self::POLA_KUNCI, $kunci), 404);
 
+        return UrutanPembicara::where('kunci', $kunci)->firstOrFail();
+    }
+
+    /** Dokumen untuk diubah; belum ada = dibuat (pemiliknya pengguna ini) */
+    private function dokumenUntukUbah(string $kunci): UrutanPembicara
+    {
+        abort_unless(preg_match(self::POLA_KUNCI, $kunci), 404);
+        $u = UrutanPembicara::where('kunci', $kunci)->first();
+        if (! $u) {
+            $u = UrutanPembicara::create(['kunci' => $kunci, 'dibuat_oleh_id' => Auth::id(), 'sifat_rapat' => 'Terbuka', 'perekam' => Auth::user()->nama, 'diubah_oleh' => Auth::user()->nama]);
+        }
+        abort_unless($u->bolehUbahOleh(Auth::user()), 403, 'Hanya pembuat dokumen, perekam rapat ini, atau admin yang dapat mengubah.');
+
+        return $u;
+    }
+
+    private function dataJson(UrutanPembicara $u): array
+    {
+        $u->loadMissing(['baris', 'risalah', 'pembuat:id,nama']);
         $dpd = AnggotaDpd::where('aktif', true)
-            ->orWhereIn('id', collect($u?->pimpinan)->merge($u?->kehadiran ?? [])->pluck('id')->filter())
+            ->orWhereIn('id', collect($u->pimpinan)->merge($u->kehadiran ?? [])->pluck('id')->filter())
             ->orderBy('nama')->get(['id', 'nama', 'provinsi', 'keterangan']);
 
         return [
-            'kepala' => [
-                'sifat_rapat'      => $u->sifat_rapat ?? 'Terbuka',
-                'waktu_mulai'      => $u?->waktu_mulai ? substr($u->waktu_mulai, 0, 5) : '',
-                'waktu_selesai'    => $u?->waktu_selesai ? substr($u->waktu_selesai, 0, 5) : '',
+            'kunci'     => $u->kunci,
+            'tersimpan' => $u->exists,
+            'kepala'    => [
+                'nama_rapat'       => $u->nama_rapat ?? '',
+                'tahun_sidang'     => $u->tahun_sidang ?? '',
+                'masa_persidangan' => $u->masa_persidangan ?? '',
+                'jenis_rapat'      => $u->jenis_rapat ?? '',
+                'sifat_rapat'      => $u->sifat_rapat ?: 'Terbuka',
+                'tgl'              => $u->tgl?->toDateString() ?? '',
+                'tempat'           => $u->tempat ?? '',
+                'waktu_mulai'      => $u->waktu_mulai ? substr($u->waktu_mulai, 0, 5) : '',
+                'waktu_selesai'    => $u->waktu_selesai ? substr($u->waktu_selesai, 0, 5) : '',
+                'acara'            => $u->acara ?? '',
                 'sekretaris_rapat' => $u->sekretaris_rapat ?? '',
+                'perekam'          => $u->exists ? ($u->perekam ?? '') : (Auth::user()->nama ?? ''),
                 'pimpinan'         => array_values($u->pimpinan ?? []),
                 'kehadiran'        => array_values($u->kehadiran ?? []),
             ],
-            'baris'      => $u ? $u->baris->map(fn ($b) => $this->barisJson($b))->values() : [],
+            'risalah'    => $u->risalah ? [
+                'id'    => $u->risalah->id,
+                'label' => trim($u->risalah->rapat . ' ' . $u->risalah->unit_kerja) . ' · ' . Carbon::parse($u->risalah->tgl)->locale('id')->isoFormat('D MMM YYYY') . ' ' . substr((string) $u->risalah->jam, 0, 5),
+            ] : null,
+            'baris'      => $u->exists ? $u->baris->map(fn ($b) => $this->barisJson($b))->values() : [],
             'dpd'        => $dpd,
-            'narasumber' => $narasumber,
-            'diperbarui' => $u?->updated_at?->toIso8601String(),
-            'oleh'       => $u?->diubah_oleh,
+            'narasumber' => $this->saranNarasumber($u->tgl?->toDateString()),
+            'diperbarui' => $u->updated_at?->toIso8601String(),
+            'oleh'       => $u->diubah_oleh,
+            'pembuat'    => $u->pembuat?->nama,
         ];
+    }
+
+    private function saranNarasumber(?string $tgl): array
+    {
+        if (! $tgl) {
+            return [];
+        }
+
+        return UrutanPembicaraBaris::query()
+            ->whereNull('anggota_dpd_id')
+            ->whereHas('urutan', fn ($q) => $q->whereDate('tgl', $this->tanggal($tgl)))
+            ->distinct()->orderBy('nama')->limit(200)->pluck('nama')->values()->all();
     }
 
     private function barisJson(UrutanPembicaraBaris $b): array
@@ -271,7 +385,12 @@ class UrutanPembicaraController extends Controller
 
     private function jam(?string $v): ?string
     {
-        return $v ? str_replace('.', ':', $v) . ':00' : null;
+        if (! $v) {
+            return null;
+        }
+        $v = str_replace('.', ':', $v);
+
+        return strlen($v) <= 5 ? $v . ':00' : $v;
     }
 
     private function tanggal(?string $v): string
@@ -281,10 +400,5 @@ class UrutanPembicaraController extends Controller
         } catch (\Throwable) {
             return now()->toDateString();
         }
-    }
-
-    private function wajibPencatat(Risalah $risalah): void
-    {
-        abort_unless($risalah->bolehCatatPembicaraOleh(Auth::user()), 403, 'Hanya perekam yang bertugas di rapat ini yang dapat mencatat urutan pembicara.');
     }
 }
