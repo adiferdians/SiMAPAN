@@ -38,7 +38,7 @@
                                         <strong>{{ $item['judul'] ?: '(tanpa nama)' }}</strong>
                                         <small>{{ $item['ket'] ?: '-' }}</small>
                                     </div>
-                                    <span class="trash-time" title="{{ $item['deleted_at'] }}">Dihapus {{ \Carbon\Carbon::parse($item['deleted_at'])->locale('id')->diffForHumans() }}</span>
+                                    <span class="trash-time" title="{{ $item['deleted_at'] }}">Dihapus {{ \Carbon\Carbon::parse($item['deleted_at'])->locale('id')->diffForHumans() }}@if (! empty($item['oleh']))<br>oleh {{ $item['oleh'] }}@endif</span>
                                     <div class="trash-actions">
                                         <button type="button" class="btn btn-sm btn-outline-primary trash-restore"><i class="mdi mdi-restore"></i> Pulihkan</button>
                                         <button type="button" class="btn btn-action btn-outline-danger trash-force" title="Hapus permanen" aria-label="Hapus permanen"><i class="mdi mdi-delete-forever"></i></button>

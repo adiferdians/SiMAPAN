@@ -38,6 +38,7 @@ class DokumenUrutanPembicara
             'waktu_mulai'      => substr((string) $r->jam, 0, 5) ?: null,
             'acara'            => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '</li>'], ' ', (string) $r->agenda)), ENT_QUOTES | ENT_HTML5))),
             'perekam'          => $r->petugasPeran('perekam')->pluck('nama')->implode(', ') ?: null,
+            'perekam_list'     => $r->petugasPeran('perekam')->map(fn ($p) => ['id' => $p->anggota_id ? (int) $p->anggota_id : null, 'nama' => $p->nama])->values()->all(),
         ];
     }
 
@@ -58,11 +59,32 @@ class DokumenUrutanPembicara
             'acara'        => $u->acara ?: '',
             'pimpinan'     => collect($u->pimpinan ?? [])->pluck('nama')->all(),
             'sekretaris'   => $u->sekretaris_rapat ?: '',
-            'kehadiran'    => collect($u->kehadiran ?? [])->pluck('nama')->all(),
+            'kehadiran'    => self::hadirAnggota($u),
+            'peserta_lain' => self::pesertaLain($u), // ['Narasumber' => [...], 'Anggota DPR RI' => [...]]
             'mulai'        => $jam($u->waktu_mulai),
             'selesai'      => $jam($u->waktu_selesai),
-            'perekam'      => $u->perekam ? [$u->perekam] : [],
+            'perekam'      => $u->namaPerekam(),
         ];
+    }
+
+    /** Kehadiran anggota DPD (dari master, atau tanpa peran pada data lama yang id-nya ada) */
+    private static function hadirAnggota(UrutanPembicara $u): array
+    {
+        return collect($u->kehadiran ?? [])->filter(fn ($o) => ! empty($o['id']) || ($o['peran'] ?? '') === 'Anggota DPD RI')->pluck('nama')->values()->all();
+    }
+
+    /** Peserta di luar Anggota DPD, dikelompokkan per peran (urutan kemunculan) */
+    private static function pesertaLain(UrutanPembicara $u): array
+    {
+        $grup = [];
+        foreach ($u->kehadiran ?? [] as $o) {
+            if (! empty($o['id']) || ($o['peran'] ?? '') === 'Anggota DPD RI') {
+                continue;
+            }
+            $grup[trim($o['peran'] ?? '') ?: 'Narasumber'][] = $o['nama'];
+        }
+
+        return $grup;
     }
 
     public function namaFile(string $ext): string
@@ -72,10 +94,10 @@ class DokumenUrutanPembicara
         return Str::limit(trim(preg_replace('/\s+/', ' ', preg_replace('/[^\pL\pN ,()._-]+/u', '', "Daftar Urut Pembicara {$tgl} {$this->u->nama_rapat}"))), 150, '') . '.' . $ext;
     }
 
-    /** Baris pembicara: teks yang dicetak */
+    /** Baris pembicara: [teks yang dicetak, waktu "10.23" | ""] */
     private function baris(): array
     {
-        return $this->u->baris->map(fn ($b) => $b->teks_cetak)->all();
+        return $this->u->baris->map(fn ($b) => [$b->teks_cetak, $b->jam ? str_replace(':', '.', substr((string) $b->jam, 0, 5)) : ''])->all();
     }
 
     // ================================================================ HTML / PDF
@@ -132,6 +154,7 @@ class DokumenUrutanPembicara
             ['Pimpinan Rapat', $daftar($k['pimpinan'])],
             ['Sekretaris Rapat', $para($run($k['sekretaris'] ?: '-'))],
             ['Kehadiran Anggota', $daftar($k['kehadiran'])],
+            ...collect($k['peserta_lain'])->map(fn ($nama, $peran) => [$peran, $daftar($nama)])->values()->all(),
         ] as [$label, $isi]) {
             $baris .= '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="480"/></w:trPr>' . $sel($L[0], $para($run($label, true))) . $sel($L[1], $para($run(':', true), 'center')) . $sel($L[2] + $L[3], $isi, '<w:gridSpan w:val="2"/>') . '</w:tr>';
         }
@@ -140,14 +163,21 @@ class DokumenUrutanPembicara
             . $sel($L[3], $para($run('RAPAT SELESAI: ' . ($k['selesai'] ?: '-'), true))) . '</w:tr>';
         $kepalaTabel = $tabel($L, $baris);
 
-        // --- tabel pembicara (judul kolom berulang di tiap halaman)
-        $P = [700, 8300];
-        $isiP = '<w:tr><w:trPr><w:tblHeader/><w:trHeight w:val="450"/></w:trPr>' . $sel($P[0], $para($run('NO', true), 'center')) . $sel($P[1], $para($run('PEMBICARA', true), 'center')) . '</w:tr>';
-        foreach ($this->baris() as $i => $nama) {
-            $isiP .= '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="450"/></w:trPr>' . $sel($P[0], $para($run(($i + 1) . '.', false, 20), 'center')) . $sel($P[1], $para($run($nama), 'center')) . '</w:tr>';
+        // --- tabel pembicara: NO | PEMBICARA | WAKTU (judul kolom berulang di tiap halaman)
+        // lebar NO & WAKTU cukup untuk "100." dan "WAKTU" (12 pt) tanpa terpotong / pindah baris
+        $P = [900, 6800, 1400];
+        $tetap = '<w:noWrap/>';
+        $sz = 24;
+        $isiP = '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/><w:trHeight w:val="560"/></w:trPr>'
+            . $sel($P[0], $para($run('NO', true, $sz), 'center'), $tetap) . $sel($P[1], $para($run('PEMBICARA', true, $sz), 'center')) . $sel($P[2], $para($run('WAKTU', true, $sz), 'center'), $tetap) . '</w:tr>';
+        foreach ($this->baris() as $i => [$nama, $waktu]) {
+            $isiP .= '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="560"/></w:trPr>'
+                . $sel($P[0], $para($run(($i + 1) . '.', false, $sz), 'center'), $tetap)
+                . $sel($P[1], $para($run($nama, false, $sz), 'center'))
+                . $sel($P[2], $para($waktu !== '' ? $run($waktu, false, $sz) : '', 'center'), $tetap) . '</w:tr>';
         }
         if (! $this->baris()) {
-            $isiP .= '<w:tr><w:trPr><w:trHeight w:val="450"/></w:trPr>' . $sel($P[0], $para('')) . $sel($P[1], $para($run('-'), 'center')) . '</w:tr>';
+            $isiP .= '<w:tr><w:trPr><w:trHeight w:val="560"/></w:trPr>' . $sel($P[0], $para('')) . $sel($P[1], $para($run('-', false, $sz), 'center')) . $sel($P[2], $para('')) . '</w:tr>';
         }
 
         // --- logo
@@ -166,7 +196,21 @@ class DokumenUrutanPembicara
                 . '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>', 'center', 200);
         }
 
-        $perekam = $k['perekam'] ? implode(', ', $k['perekam']) : '..........................';
+        // tanda tangan: satu perekam di kanan; beberapa perekam berdampingan
+        $perekam = $k['perekam'] ?: ['..........................'];
+        if (count($perekam) === 1) {
+            $ttd = $para($run('PEREKAM'), 'right', 900, '<w:ind w:right="900"/>')
+                . $para($run('( ' . $perekam[0] . ' )'), 'right', 0, '<w:ind w:right="600"/>');
+        } else {
+            $n = count($perekam);
+            $lebar = array_fill(0, $n, (int) floor(9100 / $n));
+            $tanpaGaris = '<w:tblBorders>' . collect(['top', 'left', 'bottom', 'right', 'insideH', 'insideV'])->map(fn ($s) => "<w:{$s} w:val=\"nil\"/>")->implode('') . '</w:tblBorders>';
+            $sel0 = fn (int $w, string $isi) => '<w:tc><w:tcPr><w:tcW w:w="' . $w . '" w:type="dxa"/><w:vAlign w:val="bottom"/></w:tcPr>' . $isi . '</w:tc>';
+            $ttd = $para($run('PEREKAM'), 'center', 900)
+                . '<w:tbl><w:tblPr><w:tblW w:w="' . array_sum($lebar) . '" w:type="dxa"/><w:jc w:val="center"/>' . $tanpaGaris . '<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'
+                . collect($lebar)->map(fn ($w) => '<w:gridCol w:w="' . $w . '"/>')->implode('') . '</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>'
+                . collect($perekam)->map(fn ($nm, $i) => $sel0($lebar[$i], $para($run('( ' . $nm . ' )'), 'center')))->implode('') . '</w:tr></w:tbl>';
+        }
         $body = $gambar
             . $para($run('DEWAN PERWAKILAN DAERAH', true, 24), 'center')
             . $para($run('REPUBLIK INDONESIA', true, 24), 'center', 280)
@@ -175,8 +219,7 @@ class DokumenUrutanPembicara
             . '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
             . $tabel($P, $isiP)
             . $para('', 'left', 240)
-            . $para($run('PEREKAM'), 'right', 900, '<w:ind w:right="900"/>')
-            . $para($run('( ' . $perekam . ' )'), 'right', 0, '<w:ind w:right="600"/>');
+            . $ttd;
 
         $dokumen = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'

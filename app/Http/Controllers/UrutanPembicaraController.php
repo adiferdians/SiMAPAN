@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\AlatKelengkapan;
+use App\Models\Anggota;
 use App\Models\AnggotaDpd;
+use App\Models\MasaSidang;
 use App\Models\Risalah;
 use App\Models\UrutanPembicara;
 use App\Models\UrutanPembicaraBaris;
@@ -34,7 +36,11 @@ class UrutanPembicaraController extends Controller
     public function show(string $kunci)
     {
         // dokumen yang belum sempat tersimpan (antrean masih di browser) dibuka sebagai dokumen baru berkunci sama
-        $u = UrutanPembicara::where('kunci', $kunci)->first() ?? new UrutanPembicara(['kunci' => $kunci, 'sifat_rapat' => 'Terbuka']);
+        $u = UrutanPembicara::where('kunci', $kunci)->first();
+        if (! $u && UrutanPembicara::onlyTrashed()->where('kunci', $kunci)->exists()) {
+            return redirect('/urutan-pembicara/dokumen')->with('up_pesan', 'Dokumen itu sudah dihapus (lihat Data Terhapus).');
+        }
+        $u ??= new UrutanPembicara(['kunci' => $kunci, 'sifat_rapat' => 'Terbuka']);
 
         return $this->editor($u);
     }
@@ -46,15 +52,16 @@ class UrutanPembicaraController extends Controller
         $cari = trim((string) $request->query('cari', ''));
         $tgl = $request->query('tgl');
 
-        $dok = UrutanPembicara::query()->with('pembuat:id,nama')->withCount('baris')
+        $dok = UrutanPembicara::query()->with(['pembuat:id,nama', 'risalah.petugas'])->withCount('baris')
             ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w->where('nama_rapat', 'like', "%{$cari}%")->orWhere('tempat', 'like', "%{$cari}%")->orWhere('acara', 'like', "%{$cari}%")))
             ->when($tgl, fn ($q) => $q->whereDate('tgl', $tgl))
             ->when($request->boolean('saya'), fn ($q) => $q->where(fn ($w) => $w->where('dibuat_oleh_id', $saya->id)
-                ->orWhereHas('risalah.petugas', fn ($p) => $p->where('peran', 'perekam')->where('anggota_id', $saya->id))))
+                ->orWhereHas('risalah.petugas', fn ($p) => $p->where('peran', 'perekam')->where('anggota_id', $saya->id))
+                ->orWhereJsonContains('perekam_list', ['id' => $saya->id])))
             ->orderByDesc('tgl')->orderByDesc('updated_at')
             ->paginate(20)->withQueryString();
 
-        return view('content.urutanPembicara.daftar', ['dok' => $dok, 'cari' => $cari, 'tgl' => $tgl, 'hanyaSaya' => $request->boolean('saya')]);
+        return view('content.urutanPembicara.daftar', ['dok' => $dok, 'cari' => $cari, 'tgl' => $tgl, 'hanyaSaya' => $request->boolean('saya'), 'saya' => $saya]);
     }
 
     /** Pilihan rapat untuk "Ambil dari risalah" */
@@ -108,11 +115,9 @@ class UrutanPembicaraController extends Controller
             'waktu_selesai'    => ['nullable', 'regex:/^\d{1,2}[:.]\d{2}$/'],
             'acara'            => 'nullable|string|max:5000',
             'sekretaris_rapat' => 'nullable|string|max:255',
-            'perekam'          => 'nullable|string|max:255',
+            'perekam'          => 'nullable|array|max:10',
             'pimpinan'         => 'nullable|array|max:30',
-            'pimpinan.*'       => 'string|max:255',
             'kehadiran'        => 'nullable|array|max:200',
-            'kehadiran.*'      => 'string|max:255',
         ])) {
             return $error;
         }
@@ -130,10 +135,15 @@ class UrutanPembicaraController extends Controller
             'waktu_selesai'    => $this->jam($request->waktu_selesai),
             'acara'            => $teks('acara'),
             'sekretaris_rapat' => $teks('sekretaris_rapat'),
-            'perekam'          => $teks('perekam'),
-            'pimpinan'         => $this->daftarOrang($request->input('pimpinan', [])),
-            'kehadiran'        => $this->daftarOrang($request->input('kehadiran', [])),
+            'pimpinan'         => $this->daftarOrang((array) $request->input('pimpinan', [])),
+            'kehadiran'        => $this->daftarOrang((array) $request->input('kehadiran', []), true),
         ];
+        if ($request->has('perekam')) {
+            $perekam = $this->daftarPegawai((array) $request->input('perekam', []));
+            $isi['perekam_list'] = $perekam;
+            $isi['perekam'] = collect($perekam)->pluck('nama')->implode(', ') ?: null;
+            $request->merge(['perekam_list' => true]);
+        }
         // hanya kolom yang dikirim yang diubah
         $u->fill(array_intersect_key($isi, $request->all()) + ['diubah_oleh' => Auth::user()->nama])->save();
 
@@ -151,7 +161,11 @@ class UrutanPembicaraController extends Controller
             return response()->json(['success' => false, 'dokumen' => $lain, 'messages' => 'Rapat ini sudah punya daftar urut pembicara.'], 409);
         }
 
-        $u->fill(DokumenUrutanPembicara::dariRisalah($r) + ['risalah_id' => $r->id, 'diubah_oleh' => Auth::user()->nama]);
+        $salin = DokumenUrutanPembicara::dariRisalah($r);
+        if (! $salin['perekam_list']) {
+            unset($salin['perekam_list'], $salin['perekam']); // risalah belum punya perekam: perekam dokumen tetap
+        }
+        $u->fill($salin + ['risalah_id' => $r->id, 'diubah_oleh' => Auth::user()->nama]);
         $u->waktu_mulai = $this->jam($u->waktu_mulai);
         // pimpinan masih kosong → isi Ketua & Wakil alkel penyelenggara (otomatis tercatat hadir)
         if (! $u->pimpinan && ($alkel = $this->alkelRisalah($r))) {
@@ -248,9 +262,9 @@ class UrutanPembicaraController extends Controller
     {
         $u = $this->dokumen($kunci);
         abort_unless($u->bolehUbahOleh(Auth::user()), 403, 'Anda tidak dapat menghapus dokumen ini.');
-        $u->delete();
+        $u->hapusOleh(Auth::user()->nama);
 
-        return $this->ok('Dokumen dihapus');
+        return $this->ok('Dokumen dipindah ke Data Terhapus');
     }
 
     public function docx(string $kunci)
@@ -305,8 +319,10 @@ class UrutanPembicaraController extends Controller
     {
         abort_unless(preg_match(self::POLA_KUNCI, $kunci), 404);
         $u = UrutanPembicara::where('kunci', $kunci)->first();
+        abort_if(! $u && UrutanPembicara::onlyTrashed()->where('kunci', $kunci)->exists(), 410, 'Dokumen ini sudah dihapus.');
         if (! $u) {
-            $u = UrutanPembicara::create(['kunci' => $kunci, 'dibuat_oleh_id' => Auth::id(), 'sifat_rapat' => 'Terbuka', 'perekam' => Auth::user()->nama, 'diubah_oleh' => Auth::user()->nama]);
+            $u = UrutanPembicara::create(['kunci' => $kunci, 'dibuat_oleh_id' => Auth::id(), 'sifat_rapat' => 'Terbuka', 'perekam' => Auth::user()->nama,
+                'perekam_list' => [['id' => Auth::id(), 'nama' => Auth::user()->nama]], 'diubah_oleh' => Auth::user()->nama]);
         }
         abort_unless($u->bolehUbahOleh(Auth::user()), 403, 'Hanya pembuat dokumen, perekam rapat ini, atau admin yang dapat mengubah.');
 
@@ -343,7 +359,7 @@ class UrutanPembicaraController extends Controller
                 'waktu_selesai'    => $u->waktu_selesai ? substr($u->waktu_selesai, 0, 5) : '',
                 'acara'            => $u->acara ?? '',
                 'sekretaris_rapat' => $u->sekretaris_rapat ?? '',
-                'perekam'          => $u->exists ? ($u->perekam ?? '') : (Auth::user()->nama ?? ''),
+                'perekam'          => $u->exists ? $this->perekamJson($u) : [['id' => Auth::id(), 'nama' => Auth::user()->nama]],
                 'pimpinan'         => array_values($u->pimpinan ?? []),
                 'kehadiran'        => array_values($u->kehadiran ?? []),
             ],
@@ -353,6 +369,8 @@ class UrutanPembicaraController extends Controller
             ] : null,
             'baris'      => $u->exists ? $u->baris->map(fn ($b) => $this->barisJson($b))->values() : [],
             'dpd'        => $dpd,
+            'pegawai'    => Anggota::where('status', 'aktif')->orderBy('nama')->get(['id', 'nama'])->map(fn ($a) => ['id' => $a->id, 'nama' => $a->nama])->values(),
+            'peran'      => UrutanPembicara::PERAN,
             'alkel'      => $this->alkelJson($u),
             'narasumber' => $this->saranNarasumber($u->tgl?->toDateString()),
             'diperbarui' => $u->updated_at?->toIso8601String(),
@@ -406,21 +424,82 @@ class UrutanPembicaraController extends Controller
     }
 
     /** ["12", "nama:SEKDA ..."] -> [{id, nama}] (ID dicocokkan ke master; teks bebas id=null) */
-    private function daftarOrang(array $masukan): array
+    /**
+     * Daftar orang dari isian: "12" (id Anggota DPD), "nama:Teks", atau {id, nama, peran}.
+     * $denganPeran: orang di luar master Anggota DPD diberi peran (bawaan Narasumber).
+     */
+    private function daftarOrang(array $masukan, bool $denganPeran = false): array
     {
-        $ids = collect($masukan)->filter(fn ($v) => ctype_digit((string) $v))->map(fn ($v) => (int) $v);
-        $master = AnggotaDpd::whereIn('id', $ids)->pluck('nama', 'id');
-        $hasil = [];
-        foreach ($masukan as $v) {
+        $baku = collect($masukan)->map(function ($v) {
+            if (is_array($v)) {
+                return ['id' => isset($v['id']) && ctype_digit((string) $v['id']) ? (int) $v['id'] : null, 'nama' => trim((string) ($v['nama'] ?? '')), 'peran' => trim((string) ($v['peran'] ?? ''))];
+            }
             $v = trim((string) $v);
-            if (ctype_digit($v) && isset($master[(int) $v])) {
-                $hasil[] = ['id' => (int) $v, 'nama' => $master[(int) $v]];
-            } elseif (str_starts_with($v, 'nama:') && ($n = trim(substr($v, 5))) !== '') {
-                $hasil[] = ['id' => null, 'nama' => mb_substr($n, 0, 255)];
+            if (ctype_digit($v)) {
+                return ['id' => (int) $v, 'nama' => '', 'peran' => ''];
+            }
+
+            return str_starts_with($v, 'nama:') ? ['id' => null, 'nama' => trim(substr($v, 5)), 'peran' => ''] : null;
+        })->filter();
+        $master = AnggotaDpd::whereIn('id', $baku->pluck('id')->filter())->pluck('nama', 'id');
+        $hasil = [];
+        foreach ($baku as $o) {
+            if ($o['id'] && isset($master[$o['id']])) {
+                $hasil[] = ['id' => $o['id'], 'nama' => $master[$o['id']]];
+            } elseif ($o['nama'] !== '') {
+                $orang = ['id' => null, 'nama' => mb_substr($o['nama'], 0, 255)];
+                if ($denganPeran) {
+                    $orang['peran'] = mb_substr($o['peran'] !== '' ? preg_replace('/\s+/u', ' ', $o['peran']) : 'Narasumber', 0, 60);
+                }
+                $hasil[] = $orang;
             }
         }
 
         return collect($hasil)->unique(fn ($o) => $o['id'] ? 'id' . $o['id'] : 'n' . mb_strtolower($o['nama']))->values()->all();
+    }
+
+    /** Perekam: "12" (id pegawai), "nama:Teks", atau {id, nama} */
+    private function daftarPegawai(array $masukan): array
+    {
+        $pegawai = Anggota::pluck('nama', 'id');
+        $hasil = [];
+        foreach ($masukan as $v) {
+            $id = is_array($v) ? ($v['id'] ?? null) : (ctype_digit(trim((string) $v)) ? trim((string) $v) : null);
+            $nama = is_array($v) ? trim((string) ($v['nama'] ?? '')) : (str_starts_with(trim((string) $v), 'nama:') ? trim(substr(trim((string) $v), 5)) : '');
+            if ($id && isset($pegawai[(int) $id])) {
+                $hasil[] = ['id' => (int) $id, 'nama' => $pegawai[(int) $id]];
+            } elseif ($nama !== '') {
+                $hasil[] = ['id' => null, 'nama' => mb_substr(preg_replace('/\s+/u', ' ', $nama), 0, 255)];
+            }
+        }
+
+        return collect($hasil)->unique(fn ($o) => $o['id'] ? 'id' . $o['id'] : 'n' . mb_strtolower($o['nama']))->values()->all();
+    }
+
+    private function perekamJson(UrutanPembicara $u): array
+    {
+        if ($u->perekam_list) {
+            return array_values($u->perekam_list);
+        }
+
+        return collect($u->namaPerekam())->map(fn ($n) => ['id' => null, 'nama' => $n])->all();
+    }
+
+    /** Masa & tahun sidang yang aktif pada tanggal rapat (reses / tidak ada = kosong) */
+    public function masa(Request $request): JsonResponse
+    {
+        $tgl = $request->query('tgl');
+        if (! $tgl || ! strtotime($tgl)) {
+            return response()->json(['masa' => null, 'tahun' => null]);
+        }
+        $t = Carbon::parse($tgl)->toDateString();
+        $m = MasaSidang::daftarBertanggal()->filter(fn ($m) => Carbon::parse($m->start_date)->toDateString() <= $t
+            && (! $m->end_date || Carbon::parse($m->end_date)->toDateString() >= $t))->last();
+
+        return response()->json($m ? [
+            'masa'  => trim(preg_replace('/^\s*MS\b\.?\s*/i', 'Masa Sidang ', trim((string) $m->nama))),
+            'tahun' => $m->tahun_sidang,
+        ] : ['masa' => null, 'tahun' => null]);
     }
 
     private function jam(?string $v): ?string

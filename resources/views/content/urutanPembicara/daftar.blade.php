@@ -35,7 +35,7 @@
                     <div class="up-daftar mt-3" id="dkDaftar">
                         <div class="up-tertunda d-none" id="dkTertunda"></div>
                         @forelse ($dok as $d)
-                        <article class="up-kartu">
+                        <article class="up-kartu" data-kunci="{{ $d->kunci }}">
                             <div class="up-waktu">{{ $d->tgl ? $d->tgl->locale('id')->isoFormat('D MMM') : '–' }}</div>
                             <div class="up-info">
                                 <h5><a href="/urutan-pembicara/{{ $d->kunci }}">{{ $d->nama_rapat ?: 'Tanpa nama rapat' }}</a></h5>
@@ -47,6 +47,9 @@
                                 <a class="btn up-btn-teks" href="/urutan-pembicara/{{ $d->kunci }}/docx" download><i class="mdi mdi-file-word-outline"></i> DOCX</a>
                                 <a class="btn up-btn-teks" href="/urutan-pembicara/{{ $d->kunci }}/pdf" target="_blank" rel="noopener"><i class="mdi mdi-file-pdf-box"></i> PDF</a>
                                 <a class="btn up-btn-utama" href="/urutan-pembicara/{{ $d->kunci }}"><i class="mdi mdi-folder-open-outline"></i> Buka</a>
+                                @if ($d->bolehUbahOleh($saya))
+                                <button type="button" class="btn btn-action btn-outline-danger dk-hapus" title="Hapus dokumen" aria-label="Hapus dokumen {{ $d->nama_rapat }}" data-nama="{{ $d->nama_rapat ?: 'Tanpa nama rapat' }}"><i class="mdi mdi-delete-outline"></i></button>
+                                @endif
                             </div>
                         </article>
                         @empty
@@ -65,6 +68,24 @@
 @endsection
 @push('scripts')
 <script>
+    // Hapus dokumen langsung dari daftar (masuk Data Terhapus)
+    $('#dkDaftar').on('click', '.dk-hapus', function() {
+        const $k = $(this).closest('.up-kartu');
+        Swal.fire({ icon: 'warning', title: 'Hapus dokumen ini?', html: `<b>${$('<div>').text($(this).data('nama')).html()}</b><br>Dokumen dipindah ke Data Terhapus dan masih bisa dipulihkan admin.`,
+            showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal', reverseButtons: true, confirmButtonColor: '#d33' })
+            .then(r => {
+                if (!r.isConfirmed) return;
+                axios.post(`/urutan-pembicara/${$k.data('kunci')}/hapus`).then(() => {
+                    $k.slideUp(200, () => $k.remove());
+                    try { const t = JSON.parse(localStorage.getItem('up-tertunda') || '{}'); delete t[$k.data('kunci')]; localStorage.setItem('up-tertunda', JSON.stringify(t)); localStorage.removeItem('up-antrean-' + $k.data('kunci')); } catch (e) {}
+                    Swal.fire({ icon: 'success', title: 'Dokumen dihapus', text: 'Dipindah ke Data Terhapus.', timer: 1800, showConfirmButton: false });
+                }).catch(err => Swal.fire({ icon: 'error', title: 'Gagal', text: err.response?.data?.message || err.response?.data?.messages || 'Dokumen tidak dapat dihapus.' }));
+            });
+    });
+    @if (session('up_pesan'))
+    Swal.fire({ icon: 'info', title: 'Dokumen tidak tersedia', text: @json(session('up_pesan')) });
+    @endif
+
     // Dokumen baru yang belum sempat terkirim (mis. offline) tetap bisa dibuka dari browser ini
     (function() {
         try {

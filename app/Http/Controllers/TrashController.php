@@ -6,6 +6,7 @@ use App\Models\Anggota;
 use App\Models\Risalah;
 use App\Models\RuangRapat;
 use App\Models\UnitKerja;
+use App\Models\UrutanPembicara;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -18,6 +19,7 @@ class TrashController extends Controller
         'anggota'     => [Anggota::class, 'Anggota'],
         'unit-kerja'  => [UnitKerja::class, 'Unit Kerja'],
         'ruang-rapat' => [RuangRapat::class, 'Ruang Rapat'],
+        'urutan-pembicara' => [UrutanPembicara::class, 'Urutan Pembicara'],
     ];
 
     public function index()
@@ -33,6 +35,10 @@ class TrashController extends Controller
                 ->map(fn ($r) => ['id' => $r->id, 'judul' => $r->nama, 'ket' => $r->deskripsi, 'deleted_at' => $r->deleted_at]),
             'ruang-rapat' => RuangRapat::onlyTrashed()->latest('deleted_at')->get()
                 ->map(fn ($r) => ['id' => $r->id, 'judul' => $r->nama, 'ket' => trim('Gedung ' . $r->gedung . ' · Lantai ' . $r->lantai), 'deleted_at' => $r->deleted_at]),
+            'urutan-pembicara' => UrutanPembicara::onlyTrashed()->withCount('baris')->latest('deleted_at')->get()
+                ->map(fn ($r) => ['id' => $r->id, 'judul' => $r->nama_rapat ?: 'Tanpa nama rapat',
+                    'ket' => trim(($r->tgl ? $r->tgl->locale('id')->isoFormat('D MMM YYYY') . ' · ' : '') . $r->baris_count . ' pembicara'),
+                    'oleh' => $r->dihapus_oleh, 'deleted_at' => $r->deleted_at]),
         ];
 
         return view('content.trash.trash', ['data' => $data, 'label' => collect(self::TIPE)->map(fn ($t) => $t[1])]);

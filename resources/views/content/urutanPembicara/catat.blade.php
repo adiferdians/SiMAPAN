@@ -37,11 +37,19 @@
         <section class="up-kotak up-catat" aria-labelledby="upJudulCatat">
             <div class="up-kotak-head">
                 <h2 id="upJudulCatat">Pembicara <span class="up-hitung" id="upHitung">0</span></h2>
-                <small>Jam dicatat otomatis saat baris ditambahkan (tidak ikut dicetak).</small>
+                <small>Jam dicatat otomatis saat baris ditambahkan dan ikut dicetak di kolom WAKTU.</small>
             </div>
 
             @if ($boleh)
             <div class="up-cepat" id="upCepat" aria-label="Tambah cepat dari pimpinan & anggota hadir"></div>
+            @endif
+
+            <div class="up-gulir" id="upGulir">
+                <ol class="up-daftar-baris" id="upBaris" aria-label="Urutan pembicara"></ol>
+                <p class="up-kosong" id="upKosong">Belum ada pembicara. @if ($boleh)Klik nama di atas atau ketik nama di bawah lalu tekan Enter.@endif</p>
+            </div>
+
+            @if ($boleh)
             <form class="up-tambah" id="upTambah" autocomplete="off">
                 <div class="up-sisip d-none" id="upSisip"><i class="mdi mdi-arrow-collapse-down"></i> <span></span> <button type="button" id="upSisipBatal">Batal</button></div>
                 <div class="up-tambah-baris">
@@ -53,9 +61,6 @@
                 </div>
             </form>
             @endif
-
-            <ol class="up-daftar-baris" id="upBaris" aria-label="Urutan pembicara"></ol>
-            <p class="up-kosong" id="upKosong">Belum ada pembicara. @if ($boleh)Klik nama di atas atau ketik nama lalu tekan Enter.@endif</p>
         </section>
 
         {{-- ===== Kepala rapat ===== --}}
@@ -111,11 +116,12 @@
                         <input type="text" id="upMasa" data-k="masa_persidangan" maxlength="60" placeholder="Masa Sidang II">
                     </div>
                 </div>
+                <small class="up-catatan up-masa-ket d-none" id="upMasaKet"><i class="mdi mdi-auto-fix"></i> Terisi otomatis dari masa sidang pada tanggal rapat.</small>
                 <div class="up-field">
-                    <span class="up-label">Sifat rapat</span>
-                    <div class="up-opsi">
+                    <span class="up-label" id="upSifatLabel">Sifat rapat</span>
+                    <div class="up-segmen" role="radiogroup" aria-labelledby="upSifatLabel">
                         @foreach (\App\Models\UrutanPembicara::SIFAT as $s)
-                        <label><input type="radio" name="upSifat" value="{{ $s }}"> {{ $s }}</label>
+                        <label><input type="radio" name="upSifat" value="{{ $s }}" @checked($s === 'Terbuka')><span><i class="mdi {{ $s === 'Terbuka' ? 'mdi-lock-open-variant-outline' : 'mdi-lock-outline' }}"></i> {{ $s }}</span></label>
                         @endforeach
                     </div>
                 </div>
@@ -142,13 +148,13 @@
                     <input type="text" id="upSekretaris" data-k="sekretaris_rapat" maxlength="255" placeholder="Nama sekretaris rapat">
                 </div>
                 <div class="up-field">
-                    <label class="up-label" for="upKehadiranCari">Kehadiran anggota <small id="upHadirHitung"></small></label>
+                    <label class="up-label" for="upKehadiranCari">Kehadiran <small id="upHadirHitung"></small></label>
                     <div class="up-pilih" id="upKehadiran" data-kunci="kehadiran"></div>
                     <div class="up-alkel d-none" id="upAlkel"></div>
                 </div>
                 <div class="up-field">
-                    <label class="up-label" for="upPerekam">Perekam <small>(tanda tangan)</small></label>
-                    <input type="text" id="upPerekam" data-k="perekam" maxlength="255">
+                    <label class="up-label" for="upPerekamCari">Perekam <small>tanda tangan · boleh lebih dari satu</small></label>
+                    <div class="up-pilih" id="upPerekam" data-kunci="perekam"></div>
                 </div>
             </fieldset>
         </section>
@@ -239,7 +245,28 @@
         }).finally(() => { jalan = false; if (antrean.length) proses(); else statusTersimpan(); });
     }
     window.addEventListener('online', proses);
-    window.addEventListener('beforeunload', e => { if (antrean.length) { e.preventDefault(); e.returnValue = ''; } });
+    // ---- Konfirmasi meninggalkan halaman (selalu; membuka lagi butuh langkah tambahan) ----
+    let pergi = false;
+    const keluar = url => { pergi = true; location.href = url; };
+    window.addEventListener('beforeunload', e => { if (pergi) return; e.preventDefault(); e.returnValue = ''; });
+    document.addEventListener('click', function(e) {
+        const a = e.target.closest('a[href]');
+        if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        if (a.target === '_blank' || a.hasAttribute('download') || a.classList.contains('disabled')) return;
+        const href = a.getAttribute('href') || '';
+        if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+        const url = new URL(a.href, location.href);
+        if (url.pathname === location.pathname && url.search === location.search) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        const tertunda = antrean.length;
+        Swal.fire({
+            icon: tertunda ? 'warning' : 'question',
+            title: 'Tinggalkan Daftar Urut Pembicara?',
+            html: tertunda ? `Masih ada <b>${tertunda} perubahan</b> yang belum terkirim ke server. Perubahan tetap tersimpan di browser ini dan terkirim saat dokumen dibuka lagi.`
+                : 'Semua perubahan sudah tersimpan. Dokumen bisa dibuka lagi dari <b>Dokumen sebelumnya</b>.',
+            showCancelButton: true, confirmButtonText: 'Tinggalkan', cancelButtonText: 'Tetap di sini', reverseButtons: true, focusCancel: true
+        }).then(r => r.isConfirmed && keluar(a.href));
+    }, true);
     function terapkan(d) {
         st.kepala = d.kepala; st.baris = d.baris; st.narasumber = d.narasumber; st.risalah = d.risalah;
         data.alkel = d.alkel; if (d.dpd) data.dpd = d.dpd;
@@ -304,8 +331,28 @@
         if (idx >= 0) st.sisip = b.kunci;
         gambar();
         antre({ jenis: 'baris', data: { kunci: b.kunci, nama: b.nama, anggota_dpd_id: b.anggota_dpd_id, keterangan: b.keterangan, jam: jamKini(), setelah } });
+        hadirkan(b.nama, b.anggota_dpd_id);
         const $baru = $(`#upBaris li[data-kunci="${b.kunci}"]`).addClass('baru');
-        if ($baru[0]) $baru[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        const g = document.getElementById('upGulir');
+        if (idx < 0) g.scrollTo({ top: g.scrollHeight, behavior: 'smooth' });
+        else if ($baru[0]) $baru[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    // Pembicara otomatis tercatat hadir: Anggota DPD sebagai anggota, nama lain sebagai peserta (peran Narasumber).
+    // Baris acara (RAPAT : SETUJU, INDONESIA RAYA, RAPAT DIBUKA PUKUL …) dilewati.
+    const POLA_ACARA = /^(rapat|sidang|indonesia raya|lagu|menyanyikan|doa|hening cipta|skors|istirahat|pembukaan|penutupan|pembacaan|tanya jawab|diskusi|sesi|paparan|penjelasan|kesimpulan|persetujuan|penandatanganan|penyerahan|foto bersama|dilanjutkan|ditutup|dibuka|pukul|lain-lain|tepuk tangan|interupsi|off mic)\b/i;
+    function teksAcara(nama) {
+        const n = String(nama || '').trim();
+        return !n || POLA_ACARA.test(n) || n.includes(':') || /\b\d{1,2}\.\d{2}\b/.test(n);
+    }
+    function hadirkan(nama, id) {
+        if (!BOLEH) return;
+        nama = String(nama || '').trim().replace(/\s+/g, ' ');
+        const dpd = id ? (data.dpd.find(a => +a.id === +id) || { id, nama }) : cocokDpd(nama);
+        const o = dpd ? { id: dpd.id, nama: dpd.nama } : (teksAcara(nama) ? null : { id: null, nama, peran: st.peranTerakhir || 'Narasumber' });
+        if (!o || st.kepala.kehadiran.some(x => samaOrang(x, o))) return;
+        st.kepala.kehadiran.push(o);
+        gambarPilih('kehadiran'); cepat(); infoAlkel();
+        simpanKepala(true);
     }
     const kirimUrut = () => antre({ jenis: 'urut', data: { kunci: st.baris.map(b => b.kunci) } });
 
@@ -334,6 +381,7 @@
             const dpd = cocokDpd(nama);
             b.anggota_dpd_id = dpd ? dpd.id : null;
             antre({ jenis: 'baris', data: { kunci: b.kunci, nama: b.nama, anggota_dpd_id: b.anggota_dpd_id, keterangan: b.keterangan } });
+            hadirkan(b.nama, b.anggota_dpd_id);
             saran();
         });
         $('#upBaris').on('keydown', 'input', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
@@ -403,41 +451,49 @@
         const q = inp.value.trim().toLowerCase().replace(/\s+/g, ' ');
         const al = data.alkel;
         const terkait = new Set((al?.anggota || []).map(a => +a.id));
-        const sudah = mode === 'pimpinan' ? st.kepala.pimpinan : mode === 'kehadiran' ? st.kepala.kehadiran : [];
+        const sudah = mode === 'pimpinan' ? st.kepala.pimpinan : mode === 'kehadiran' ? st.kepala.kehadiran : mode === 'perekam' ? (st.kepala.perekam || []) : [];
         const dipakai = o => sudah.some(x => samaOrang(x, o));
+        if (mode === 'perekam') {
+            const isi = data.pegawai.filter(p => !dipakai(p) && (!q || p.nama.toLowerCase().includes(q))).map(p => ({ ...p, pegawai: true }));
+            return { grup: isi.length ? [{ judul: 'Pegawai Risalah', isi }] : [], q, adaAlkel: false, pegawai: true };
+        }
         const dpd = id => data.dpd.find(a => +a.id === +id);
         const grup = [];
-        if (al) {
-            let isi = al.anggota.map(x => ({ ...(dpd(x.id) || { id: x.id, nama: x.nama, alkel: [] }), jabatan: x.jabatan }))
-                .filter(a => !dipakai(a) && (!q || cocokQ(teksCari(a), q)));
-            if (mode === 'pembicara' || mode === 'baris') isi = [...isi.filter(sudahHadir), ...isi.filter(a => !sudahHadir(a))];
-            if (isi.length) grup.push({ judul: `Anggota ${al.label} · TS ${al.tahun_sidang}`, isi });
-        } else if ((mode === 'pembicara' || mode === 'baris') && !q) {
-            const isi = [...st.kepala.pimpinan, ...st.kepala.kehadiran].filter((o, i, arr) => arr.findIndex(x => samaOrang(x, o)) === i)
-                .map(o => (o.id && dpd(o.id)) || { id: o.id, nama: o.nama, alkel: [] });
+        const untukPembicara = mode === 'pembicara' || mode === 'baris';
+        // pembicara: semua yang hadir (anggota & peserta lain) selalu di urutan teratas
+        const hadir = untukPembicara ? [...st.kepala.pimpinan, ...st.kepala.kehadiran].filter((o, i, arr) => arr.findIndex(x => samaOrang(x, o)) === i) : [];
+        if (hadir.length) {
+            const isi = hadir.map(o => (o.id && dpd(o.id)) || { id: o.id, nama: o.nama, alkel: [], peran: o.peran || 'Narasumber' })
+                .filter(a => !q || cocokQ(teksCari(a), q));
             if (isi.length) grup.push({ judul: 'Hadir di rapat ini', isi });
         }
+        const sudahDiAtas = o => untukPembicara && hadir.some(x => samaOrang(x, o));
+        if (al) {
+            const isi = al.anggota.map(x => ({ ...(dpd(x.id) || { id: x.id, nama: x.nama, alkel: [] }), jabatan: x.jabatan }))
+                .filter(a => !dipakai(a) && !sudahDiAtas(a) && (!q || cocokQ(teksCari(a), q)));
+            if (isi.length) grup.push({ judul: `Anggota ${al.label}${untukPembicara && hadir.length ? ' lainnya' : ''} · TS ${al.tahun_sidang}`, isi });
+        }
         if (q.length >= 2) {
-            const isi = data.dpd.filter(a => !terkait.has(+a.id) && !dipakai(a) && cocokQ(teksCari(a), q)).slice(0, 8);
+            const isi = data.dpd.filter(a => !terkait.has(+a.id) && !dipakai(a) && !sudahDiAtas(a) && cocokQ(teksCari(a), q)).slice(0, 8);
             if (isi.length) grup.push({ judul: al ? 'Anggota DPD lainnya' : 'Anggota DPD', isi });
         }
-        if (mode === 'pembicara' || mode === 'baris') {
+        if (untukPembicara) {
             const nama = [...new Set([...(st.narasumber || []), ...st.baris.filter(b => !b.anggota_dpd_id).map(b => b.nama)])]
-                .filter(n => !q || n.toLowerCase().includes(q)).slice(0, 5);
+                .filter(n => !teksAcara(n) && !sudahDiAtas({ nama: n }) && (!q || n.toLowerCase().includes(q))).slice(0, 5);
             if (nama.length) grup.push({ judul: 'Narasumber', isi: nama.map(n => ({ id: null, nama: n, narasumber: true })) });
         }
         return { grup, q, adaAlkel: !!al };
     }
     function gambarSaran() {
         if (!sAktif) return;
-        const { grup, q, adaAlkel } = kumpulSaran(sAktif.inp);
+        const { grup, q, adaAlkel, pegawai } = kumpulSaran(sAktif.inp);
         const al = data.alkel;
         sAktif.item = grup.flatMap(g => g.isi);
         if (sAktif.idx >= sAktif.item.length) sAktif.idx = sAktif.item.length - 1;
         let n = 0;
         const baris = a => {
             const i = n++;
-            const tag = a.narasumber ? '<em>Narasumber</em>'
+            const tag = a.pegawai ? '<em>Pegawai Risalah</em>' : a.narasumber ? '<em>Narasumber</em>' : a.peran ? `<em>${esc(a.peran)}</em>`
                 : (a.alkel || []).length ? a.alkel.map(k => `<em class="${al && +k.id === +al.id ? 'terkait' : ''}">${esc(k.label)}${k.jabatan && k.jabatan !== 'Anggota' ? ' · ' + esc(k.jabatan) : ''}</em>`).join('')
                 : '<em>Anggota DPD</em>';
             const hadir = (sAktif.inp.dataset.saran === 'pembicara' || sAktif.inp.dataset.saran === 'baris') && !a.narasumber && sudahHadir(a) ? '<i class="up-saran-hadir">hadir</i>' : '';
@@ -445,7 +501,8 @@
                 <span class="up-saran-nama"><b>${esc(a.nama)}</b>${a.provinsi ? ` <span>(${esc(a.provinsi)})</span>` : ''}${hadir}</span>
                 <span class="up-saran-alkel">${tag}</span></button>`;
         };
-        const kaki = !q ? (adaAlkel ? 'Ketik nama untuk mencari anggota di luar ' + esc(al.label) : 'Ketik nama untuk mencari Anggota DPD')
+        const kaki = pegawai ? (q && !sAktif.item.length ? 'Bukan pegawai terdaftar — Enter untuk memakai nama yang diketik' : 'Pilih pegawai, atau ketik nama lalu Enter')
+            : !q ? (adaAlkel ? 'Ketik nama untuk mencari anggota di luar ' + esc(al.label) : 'Ketik nama untuk mencari Anggota DPD')
             : (sAktif.item.length ? '↑↓ pilih · Enter tambahkan · Esc ketik bebas' : 'Tidak ada yang cocok — Enter untuk memakai nama yang diketik');
         $saranPop.html(grup.map(g => `<div class="up-saran-judul">${esc(g.judul)}</div>${g.isi.map(baris).join('')}`).join('') + `<div class="up-saran-kaki">${kaki}</div>`);
         posisiSaran();
@@ -520,23 +577,34 @@
     }
 
     // ===================== Kepala rapat =====================
-    const ISI_PILIH = { pimpinan: '#upPimpinan', kehadiran: '#upKehadiran' };
+    const ISI_PILIH = { pimpinan: '#upPimpinan', kehadiran: '#upKehadiran', perekam: '#upPerekam' };
+    const ID_CARI = { pimpinan: 'upPimpinanCari', kehadiran: 'upKehadiranCari', perekam: 'upPerekamCari' };
+    const PETUNJUK = { pimpinan: 'Ketik nama anggota, Enter…', kehadiran: 'Ketik nama anggota / peserta lain, Enter…', perekam: 'Ketik nama pegawai, Enter…' };
+    // peserta di luar Anggota DPD (diketik manual) punya peran: Narasumber, Anggota DPR RI, …
+    const luarDpd = o => !o.id;
     function gambarPilih(kunci) {
-        const daftar = st.kepala[kunci];
-        const idCari = kunci === 'pimpinan' ? 'upPimpinanCari' : 'upKehadiranCari';
-        $(ISI_PILIH[kunci]).html(`<ol class="up-pilih-isi">${daftar.map((o, i) => `<li><span>${esc(o.nama)}</span>${BOLEH ? `<button type="button" data-i="${i}" aria-label="Hapus ${esc(o.nama)}"><i class="mdi mdi-close"></i></button>` : ''}</li>`).join('') || (BOLEH ? '' : '<li class="kosong">-</li>')}</ol>
-            ${BOLEH ? `<input type="text" id="${idCari}" data-saran="${kunci}" autocomplete="off" placeholder="Ketik nama anggota, Enter…" maxlength="255">` : ''}`);
-        if (kunci === 'kehadiran') $('#upHadirHitung').text(daftar.length ? daftar.length + ' orang' : '');
+        const daftar = st.kepala[kunci] || [];
+        const peran = o => kunci === 'kehadiran' && luarDpd(o)
+            ? (BOLEH ? `<button type="button" class="up-peran" data-peran="${daftar.indexOf(o)}" title="Ubah peran">${esc(o.peran || 'Narasumber')} <i class="mdi mdi-chevron-down"></i></button>` : `<em class="up-peran">${esc(o.peran || 'Narasumber')}</em>`)
+            : '';
+        $(ISI_PILIH[kunci]).html(`<ol class="up-pilih-isi">${daftar.map((o, i) => `<li class="${peran(o) ? 'luar' : ''}"><span>${esc(o.nama)}</span>${peran(o)}${BOLEH ? `<button type="button" data-i="${i}" aria-label="Hapus ${esc(o.nama)}"><i class="mdi mdi-close"></i></button>` : ''}</li>`).join('') || (BOLEH ? '' : '<li class="kosong">-</li>')}</ol>
+            ${BOLEH ? `<input type="text" id="${ID_CARI[kunci]}" data-saran="${kunci}" autocomplete="off" placeholder="${PETUNJUK[kunci]}" maxlength="255">` : ''}`);
+        if (kunci === 'kehadiran') {
+            const luar = daftar.filter(luarDpd).length;
+            $('#upHadirHitung').text(daftar.length ? `${daftar.length - luar} anggota${luar ? ' · ' + luar + ' peserta lain' : ''}` : '');
+        }
     }
+    const gambarSemuaPilih = () => { gambarPilih('pimpinan'); gambarPilih('kehadiran'); gambarPilih('perekam'); };
     function isiKepala() {
         const k = st.kepala;
         $('.up-form [data-k]').each(function() { $(this).val(k[$(this).data('k')] || ''); });
         $(`input[name="upSifat"][value="${k.sifat_rapat || 'Terbuka'}"]`).prop('checked', true);
+        if (!Array.isArray(k.perekam)) k.perekam = k.perekam ? [{ id: null, nama: String(k.perekam) }] : [];
         $('#upJudul').text(k.nama_rapat || 'Daftar Urut Pembicara');
         $('#upTautan').html(st.risalah
             ? `<i class="mdi mdi-link-variant"></i> Terhubung ke risalah: <b>${esc(st.risalah.label)}</b>`
             : '<i class="mdi mdi-link-variant-off"></i> Tidak terhubung ke risalah');
-        gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran(); infoAlkel();
+        gambarSemuaPilih(); cepat(); saran(); infoAlkel(); masaOtomatis(false);
     }
     function saranDpd() { if (sAktif) gambarSaran(); }
     // Ringkasan alkel penyelenggara + tombol isi pimpinan / tandai semua hadir
@@ -551,6 +619,31 @@
             (belumHadir ? `<button type="button" data-aksi="hadir"><i class="mdi mdi-account-multiple-check-outline"></i> Tandai ${belumHadir === al.anggota.length ? 'semua' : belumHadir} anggota hadir</button>` : '');
         $('#upAlkel').removeClass('d-none').html(`<span><i class="mdi mdi-sitemap-outline"></i> ${esc(al.nama)} · TS ${esc(al.tahun_sidang)} · ${al.anggota.length} anggota</span>${tombol ? `<span class="up-alkel-aksi">${tombol}</span>` : ''}`);
     }
+    // ---- Masa & tahun sidang otomatis dari tanggal rapat (dokumen tanpa risalah) ----
+    // Isian ditimpa hanya bila kosong atau masih sama dengan hasil otomatis sebelumnya.
+    let masaAuto = null;
+    function masaOtomatis(dariUbah) {
+        const tgl = $('#upTgl').val();
+        if (!BOLEH || st.risalah || !tgl) { $('#upMasaKet').addClass('d-none'); return; }
+        if (!dariUbah && masaAuto && masaAuto.tgl === tgl) return;
+        const lama = masaAuto;
+        axios.get('/urutan-pembicara/masa', { params: { tgl } }).then(({ data: d }) => {
+            if ($('#upTgl').val() !== tgl || st.risalah) return;
+            let ubah = false;
+            const kolom = (sel, baru, sebelum) => {
+                const kini = ($(sel).val() || '').trim();
+                if (!kini || (sebelum && kini === sebelum)) {
+                    if ((baru || '') !== kini) { $(sel).val(baru || ''); ubah = true; }
+                }
+                return ($(sel).val() || '') === (baru || '') && !!baru;
+            };
+            const a = kolom('#upTahun', d.tahun, lama?.tahun), b = kolom('#upMasa', d.masa, lama?.masa);
+            masaAuto = { tgl, masa: d.masa, tahun: d.tahun };
+            $('#upMasaKet').toggleClass('d-none', !(a || b));
+            if (ubah) simpanKepala(true);
+        }).catch(() => {});
+    }
+
     let tundaKepala;
     function simpanKepala(segera) {
         clearTimeout(tundaKepala);
@@ -559,7 +652,8 @@
             $('.up-form [data-k]').each(function() { isi[$(this).data('k')] = ($(this).val() || '').trim(); st.kepala[$(this).data('k')] = isi[$(this).data('k')]; });
             isi.sifat_rapat = $('input[name="upSifat"]:checked').val() || 'Terbuka';
             isi.pimpinan = st.kepala.pimpinan.map(o => o.id ? String(o.id) : 'nama:' + o.nama);
-            isi.kehadiran = st.kepala.kehadiran.map(o => o.id ? String(o.id) : 'nama:' + o.nama);
+            isi.kehadiran = st.kepala.kehadiran.map(o => o.id ? { id: o.id, nama: o.nama } : { id: null, nama: o.nama, peran: o.peran || 'Narasumber' });
+            isi.perekam = (st.kepala.perekam || []).map(o => ({ id: o.id || null, nama: o.nama }));
             $('#upJudul').text(isi.nama_rapat || 'Daftar Urut Pembicara');
             antre({ jenis: 'kepala', data: isi });
         };
@@ -572,13 +666,14 @@
             const masuk = (daftar, a) => { if (!daftar.some(o => samaOrang(o, a))) daftar.push({ id: a.id, nama: a.nama }); };
             if ($(this).data('aksi') === 'pimpinan') al.anggota.filter(a => a.jabatan !== 'Anggota').forEach(a => { masuk(st.kepala.pimpinan, a); masuk(st.kepala.kehadiran, a); });
             else al.anggota.forEach(a => masuk(st.kepala.kehadiran, a));
-            gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran(); infoAlkel();
+            gambarSemuaPilih(); cepat(); saran(); infoAlkel();
             simpanKepala(true);
         });
         $('.up-form').on('input', 'input[data-k], textarea[data-k]', () => simpanKepala(false))
             .on('change', 'input[data-k], textarea[data-k], input[name="upSifat"]', () => simpanKepala(true));
         $('#upTgl').on('change', function() {
             axios.get('/urutan-pembicara/narasumber', { params: { tgl: this.value } }).then(({ data: d }) => { st.narasumber = d; saran(); }).catch(() => {});
+            masaOtomatis(true);
         });
         $('.up-pilih').on('keydown', 'input', function(e) {
             if (e.key !== 'Enter') return;
@@ -586,13 +681,20 @@
             const kunci = $(this).closest('.up-pilih').data('kunci');
             const nama = this.value.trim().replace(/\s+/g, ' ');
             if (!nama) return;
-            const dpd = cocokDpd(nama);
-            const o = dpd ? { id: dpd.id, nama: dpd.nama } : { id: null, nama };
+            let o;
+            if (kunci === 'perekam') {
+                const p = data.pegawai.find(x => x.nama.toLowerCase() === nama.toLowerCase());
+                o = p ? { id: p.id, nama: p.nama } : { id: null, nama };
+            } else {
+                const dpd = cocokDpd(nama);
+                o = dpd ? { id: dpd.id, nama: dpd.nama } : { id: null, nama, peran: st.peranTerakhir || 'Narasumber' };
+            }
             const sama = x => (o.id && x.id === o.id) || x.nama.toLowerCase() === o.nama.toLowerCase();
-            if (!st.kepala[kunci].some(sama)) st.kepala[kunci].push(o);
+            st.kepala[kunci] = st.kepala[kunci] || [];
+            if (!st.kepala[kunci].some(sama)) st.kepala[kunci].push(kunci === 'kehadiran' || o.id ? o : { id: null, nama: o.nama });
             if (kunci === 'pimpinan' && !st.kepala.kehadiran.some(sama)) st.kepala.kehadiran.push(o);
             const id = this.id;
-            gambarPilih('pimpinan'); gambarPilih('kehadiran'); cepat(); saran(); infoAlkel();
+            gambarSemuaPilih(); cepat(); saran(); infoAlkel();
             $('#' + id).trigger('focus');
             simpanKepala(true);
         }).on('click', 'button[data-i]', function() {
@@ -600,6 +702,24 @@
             st.kepala[kunci].splice($(this).data('i'), 1);
             gambarPilih(kunci); cepat(); saran(); infoAlkel();
             simpanKepala(true);
+        }).on('click', '.up-peran', function() {
+            // peran peserta non-anggota DPD: pilih dari daftar atau ketik sendiri
+            const o = st.kepala.kehadiran[$(this).data('peran')];
+            if (!o) return;
+            if (!$('#upPeranDaftar').length) $('body').append(`<datalist id="upPeranDaftar">${data.peran.map(p => `<option value="${esc(p)}">`).join('')}</datalist>`);
+            Swal.fire({
+                title: 'Peran peserta', html: `<b>${esc(o.nama)}</b><br><small>Pilih dari daftar atau ketik sendiri, mis. Anggota DPR RI, Kementerian Dalam Negeri.</small>`,
+                input: 'text', inputValue: o.peran || 'Narasumber', inputAttributes: { list: 'upPeranDaftar', maxlength: 60, autocomplete: 'off' },
+                showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal', reverseButtons: true,
+                inputValidator: v => !String(v || '').trim() && 'Peran tidak boleh kosong.',
+                didOpen: () => { const i = Swal.getInput(); i.select(); }
+            }).then(r => {
+                if (!r.isConfirmed || !String(r.value || '').trim()) return;
+                o.peran = String(r.value).trim().replace(/\s+/g, ' ').slice(0, 60);
+                st.peranTerakhir = o.peran;
+                gambarPilih('kehadiran');
+                simpanKepala(true);
+            });
         });
 
         // ----- Ambil dari risalah -----
@@ -628,7 +748,7 @@
             const dok = String($(this).data('dok') || '');
             if (dok && dok !== KUNCI) {
                 return Swal.fire({ icon: 'info', title: 'Rapat ini sudah punya dokumen', text: 'Buka dokumen yang sudah ada?', showCancelButton: true, confirmButtonText: 'Buka', cancelButtonText: 'Batal', reverseButtons: true })
-                    .then(r => r.isConfirmed && (location.href = '/urutan-pembicara/' + dok));
+                    .then(r => r.isConfirmed && keluar('/urutan-pembicara/' + dok));
             }
             const isiAda = ['nama_rapat', 'tempat', 'acara'].some(k => st.kepala[k]);
             const lanjut = isiAda && !st.risalah ? Swal.fire({ icon: 'question', title: 'Timpa kepala rapat?', text: 'Nama rapat, tanggal, tempat, jenis, masa sidang, jam mulai, acara, dan perekam diganti dengan data risalah. Pimpinan, kehadiran, dan sekretaris tetap.', showCancelButton: true, confirmButtonText: 'Ambil', cancelButtonText: 'Batal', reverseButtons: true }).then(r => r.isConfirmed) : Promise.resolve(true);
@@ -645,7 +765,7 @@
                         statusTersimpan();
                         if (err.response?.status === 409 && err.response.data.dokumen) {
                             return Swal.fire({ icon: 'info', title: 'Rapat ini sudah punya dokumen', text: 'Buka dokumen yang sudah ada?', showCancelButton: true, confirmButtonText: 'Buka', cancelButtonText: 'Batal' })
-                                .then(r => r.isConfirmed && (location.href = '/urutan-pembicara/' + err.response.data.dokumen));
+                                .then(r => r.isConfirmed && keluar('/urutan-pembicara/' + err.response.data.dokumen));
                         }
                         Swal.fire({ icon: 'error', title: 'Gagal', text: err.response?.data?.messages || err.response?.data?.message || 'Data risalah tidak dapat diambil.' });
                     });
@@ -653,18 +773,29 @@
         });
 
         $('#upHapusDok').on('click', function() {
-            Swal.fire({ icon: 'warning', title: 'Hapus dokumen ini?', text: 'Seluruh daftar pembicara pada dokumen ini ikut terhapus dan tidak dapat dipulihkan.', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal', reverseButtons: true })
+            Swal.fire({ icon: 'warning', title: 'Hapus dokumen ini?', text: 'Dokumen dipindah ke Data Terhapus dan masih bisa dipulihkan admin.', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal', reverseButtons: true })
                 .then(r => {
                     if (!r.isConfirmed) return;
                     antrean = []; simpanLokal();
-                    (st.tersimpan ? axios.post(ALAMAT + '/hapus') : Promise.resolve()).then(() => { location.href = '/urutan-pembicara/dokumen'; })
+                    (st.tersimpan ? axios.post(ALAMAT + '/hapus') : Promise.resolve()).then(() => { keluar('/urutan-pembicara/dokumen'); })
                         .catch(err => Swal.fire({ icon: 'error', title: 'Gagal', text: err.response?.data?.message || 'Dokumen tidak dapat dihapus.' }));
                 });
         });
     }
 
+    // ---- Tinggi kartu pembicara mengikuti kartu Header Rapat; daftar di dalamnya bisa di-scroll ----
+    const kepalaEl = document.querySelector('.up-kepala'), catatEl = document.querySelector('.up-catat');
+    const aturTinggi = () => {
+        if (window.matchMedia('(max-width: 1199.98px)').matches) { catatEl.style.maxHeight = ''; return; }
+        catatEl.style.maxHeight = Math.max(kepalaEl.offsetHeight, 560) + 'px';
+    };
+    if (window.ResizeObserver) new ResizeObserver(aturTinggi).observe(kepalaEl);
+    $(window).on('resize', aturTinggi);
+
     isiKepala();
     gambar();
+    aturTinggi();
+    requestAnimationFrame(() => { const g = document.getElementById('upGulir'); g.scrollTop = g.scrollHeight; });
     if (antrean.length) {
         antrean.forEach(o => o.terkirim = false);
         status('tunda', `${antrean.length} perubahan dari sesi sebelumnya sedang dikirim…`);

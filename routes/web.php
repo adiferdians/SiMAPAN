@@ -118,6 +118,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/urutan-pembicara/dokumen', [UrutanPembicaraController::class, 'daftar']);
     Route::get('/urutan-pembicara/rapat', [UrutanPembicaraController::class, 'rapat']);
     Route::get('/urutan-pembicara/narasumber', [UrutanPembicaraController::class, 'narasumber']);
+    Route::get('/urutan-pembicara/masa', [UrutanPembicaraController::class, 'masa']);
     Route::prefix('/urutan-pembicara/{kunci}')->where(['kunci' => '[A-Za-z0-9_-]{8,40}'])->group(function () {
         Route::get('/', [UrutanPembicaraController::class, 'show']);
         Route::get('/data', [UrutanPembicaraController::class, 'data']);

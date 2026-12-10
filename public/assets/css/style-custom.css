@@ -4414,3 +4414,45 @@ body.sidebar-icon-only .sb-satria-teks, body.sidebar-icon-only .sb-satria-buka {
     .sb-satria, .sb-satria-logo, .sb-satria-buka { transition: none; }
     .sb-satria:hover::after { animation: none; }
 }
+
+/* =========================================================
+   40. Urutan pembicara (revisi): daftar bergulir + input di bawah,
+       sifat rapat 2 tombol, peran peserta, perekam chip
+   ========================================================= */
+.up-catat { display: flex; flex-direction: column; min-height: 0; }
+.up-catat .up-kotak-head, .up-catat .up-cepat { flex: 0 0 auto; }
+.up-gulir {
+    flex: 1 1 auto; min-height: 180px; overflow-y: auto; overscroll-behavior: contain;
+    margin: 4px -8px 0; padding: 2px 8px 6px;
+    scrollbar-width: thin; scrollbar-color: #cfd8c4 transparent;
+}
+.up-gulir::-webkit-scrollbar { width: 8px; }
+.up-gulir::-webkit-scrollbar-thumb { background: #d6dccf; border-radius: 8px; }
+.up-catat .up-tambah {
+    position: static; flex: 0 0 auto; margin: 8px -18px -16px; padding: 12px 18px 16px;
+    border-top: 1px solid #edf0e8; border-radius: 0 0 16px 16px; background: #fbfcfa;
+}
+.up-catat .up-tambah .up-sisip { margin-bottom: 8px; }
+@media (max-width: 1199.98px) { .up-gulir { max-height: 60vh; } }
+
+.up-segmen { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.up-segmen label { margin: 0; cursor: pointer; }
+.up-segmen input { position: absolute; opacity: 0; pointer-events: none; }
+.up-segmen span {
+    display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px;
+    border: 1px solid #dfe5d8; border-radius: 10px; background: #fbfcfa; font-size: .85rem; font-weight: 600; color: #5b6655;
+    transition: border-color .15s ease, background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.up-segmen label:hover span { border-color: #b9d39a; }
+.up-segmen input:checked + span { border-color: #548f12; background: #f1f7e9; color: #2f5508; box-shadow: 0 0 0 3px rgba(84, 143, 18, .12); }
+.up-segmen input:focus-visible + span { outline: 2px solid #548f12; outline-offset: 2px; }
+.up-form:disabled .up-segmen label { cursor: default; }
+
+.up-peran {
+    display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; padding: 0 7px; border: 1px solid #d6cdee; border-radius: 999px;
+    background: #fff; color: #5b3fa6; font-size: .66rem; font-weight: 700; font-style: normal; line-height: 1.6; white-space: nowrap;
+}
+.up-pilih-isi li button.up-peran { color: #5b3fa6; background: #fff; border: 1px solid #d6cdee; margin-left: 4px; padding: 0 7px; }
+.up-pilih-isi li button.up-peran:hover, .up-pilih-isi li button.up-peran:focus-visible { background: #6a4ce0; border-color: #6a4ce0; color: #fff; }
+.up-pilih-isi li button.up-peran:hover .mdi, .up-pilih-isi li button.up-peran:focus-visible .mdi { color: #fff; }
+.up-masa-ket { margin: -6px 0 10px; color: #548f12; }

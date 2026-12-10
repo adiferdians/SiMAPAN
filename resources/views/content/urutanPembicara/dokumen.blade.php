@@ -19,9 +19,16 @@
     .kepala .rata { text-align: justify; }
     .kaki td { font-weight: bold; padding: 6pt 5pt; }
     .pemb { page-break-before: always; }
-    .pemb th { font-weight: bold; text-align: center; padding: 5pt; }
-    .pemb td { text-align: center; padding: 5pt; }
-    .pemb td.no { width: 11mm; font-size: 10pt; }
+    .pemb { table-layout: fixed; font-size: 12pt; }
+    .pemb col.no { width: 16mm; }
+    .pemb col.waktu { width: 25mm; }
+    .pemb th { font-weight: bold; text-align: center; padding: 6pt 5pt; }
+    .pemb td { text-align: center; padding: 6pt 5pt; }
+    .pemb .no, .pemb .waktu { white-space: nowrap; }
+    .pemb thead { display: table-header-group; }
+    .pemb tr { page-break-inside: avoid; }
+    .ttd.banyak { width: 100%; }
+    .ttd-nama { display: flex; justify-content: space-around; gap: 12pt; }
     .ttd { width: 60mm; margin: 18pt 0 0 auto; text-align: center; page-break-inside: avoid; }
     .ttd .ruang { height: 50pt; }
     .alat { font-family: system-ui, sans-serif; background: #f1f7ea; border-bottom: 1px solid #cfdcc2; padding: 10px 16px; font-size: 14px; display: flex; gap: 12px; align-items: center; }
@@ -50,25 +57,38 @@
         <tr><td class="l">Pimpinan Rapat</td><td class="t">:</td><td colspan="2">@if ($k['pimpinan'])<ol>@foreach ($k['pimpinan'] as $n)<li>{{ $n }}</li>@endforeach</ol>@else - @endif</td></tr>
         <tr><td class="l">Sekretaris Rapat</td><td class="t">:</td><td colspan="2">{{ $k['sekretaris'] ?: '-' }}</td></tr>
         <tr><td class="l">Kehadiran Anggota</td><td class="t">:</td><td colspan="2">@if ($k['kehadiran'])<ol>@foreach ($k['kehadiran'] as $n)<li>{{ $n }}</li>@endforeach</ol>@else - @endif</td></tr>
+        @foreach ($k['peserta_lain'] as $peran => $daftar)
+        <tr><td class="l">{{ $peran }}</td><td class="t">:</td><td colspan="2"><ol>@foreach ($daftar as $n)<li>{{ $n }}</li>@endforeach</ol></td></tr>
+        @endforeach
         <tr class="kaki"><td colspan="3">RAPAT DIMULAI: {{ $k['mulai'] ?: '-' }}</td><td>RAPAT SELESAI: {{ $k['selesai'] ?: '-' }}</td></tr>
     </table>
 
     <table class="pemb">
-        <thead><tr><th class="no">NO</th><th>PEMBICARA</th></tr></thead>
+        <colgroup><col class="no"><col><col class="waktu"></colgroup>
+        <thead><tr><th class="no">NO</th><th>PEMBICARA</th><th class="waktu">WAKTU</th></tr></thead>
         <tbody>
-            @forelse ($baris as $i => $n)
-            <tr><td class="no">{{ $i + 1 }}.</td><td>{{ $n }}</td></tr>
+            @forelse ($baris as $i => [$n, $w])
+            <tr><td class="no">{{ $i + 1 }}.</td><td>{{ $n }}</td><td class="waktu">{{ $w }}</td></tr>
             @empty
-            <tr><td class="no"></td><td>-</td></tr>
+            <tr><td class="no"></td><td>-</td><td class="waktu"></td></tr>
             @endforelse
         </tbody>
     </table>
 
+    @php $perekam = $k['perekam'] ?: ['..........................']; @endphp
+    @if (count($perekam) === 1)
     <div class="ttd">
         PEREKAM
         <div class="ruang"></div>
-        ( {{ $k['perekam'] ? implode(', ', $k['perekam']) : '..........................' }} )
+        ( {{ $perekam[0] }} )
     </div>
+    @else
+    <div class="ttd banyak">
+        PEREKAM
+        <div class="ruang"></div>
+        <div class="ttd-nama">@foreach ($perekam as $n)<span>( {{ $n }} )</span>@endforeach</div>
+    </div>
+    @endif
 </div>
 @if ($cetak)
 <script>window.addEventListener('load', () => setTimeout(() => window.print(), 400));</script>
