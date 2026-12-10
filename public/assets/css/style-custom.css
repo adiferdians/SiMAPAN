@@ -4456,3 +4456,22 @@ body.sidebar-icon-only .sb-satria-teks, body.sidebar-icon-only .sb-satria-buka {
 .up-pilih-isi li button.up-peran:hover, .up-pilih-isi li button.up-peran:focus-visible { background: #6a4ce0; border-color: #6a4ce0; color: #fff; }
 .up-pilih-isi li button.up-peran:hover .mdi, .up-pilih-isi li button.up-peran:focus-visible .mdi { color: #fff; }
 .up-masa-ket { margin: -6px 0 10px; color: #548f12; }
+
+/* Urutan pembicara: ketua rapat & keterangan tetap */
+.up-ketua-tag {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 999px;
+    background: #fff4d6; border: 1px solid #f0d58a; color: #7a5800; font-size: .66rem; font-weight: 700; white-space: nowrap;
+}
+.up-tetap {
+    flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 3px; padding: 1px 4px 1px 8px; border-radius: 999px;
+    background: #eef5ff; border: 1px solid #cfe0fb; color: #1450b8; font-size: .68rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;
+}
+.up-tetap .up-tetap-hapus { border: 0; background: transparent; color: #6f8fc4; padding: 0 2px; line-height: 1; font-size: .8rem; }
+.up-tetap .up-tetap-hapus:hover { color: #b42318; }
+.up-ikon.aktif { color: #7a5800; background: #fff4d6; }
+.up-ket-opsi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 6px; font-size: .74rem; color: #5b6655; }
+.up-ket-semua { display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+.up-ket-semua input { accent-color: #548f12; width: 14px; height: 14px; }
+.up-ket-tetap-info { color: #1450b8; }
+.up-saran-hadir.ketua { background: #c58a00; }
+.up-chip .mdi-gavel { color: #b07b00; margin-right: 4px; }

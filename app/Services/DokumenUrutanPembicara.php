@@ -97,7 +97,7 @@ class DokumenUrutanPembicara
     /** Baris pembicara: [teks yang dicetak, waktu "10.23" | ""] */
     private function baris(): array
     {
-        return $this->u->baris->map(fn ($b) => [$b->teks_cetak, $b->jam ? str_replace(':', '.', substr((string) $b->jam, 0, 5)) : ''])->all();
+        return $this->u->baris->map(fn ($b) => [$this->u->teksBaris($b), $b->jam ? str_replace(':', '.', substr((string) $b->jam, 0, 5)) : ''])->all();
     }
 
     // ================================================================ HTML / PDF

@@ -36,14 +36,8 @@
         {{-- ===== Pencatatan pembicara ===== --}}
         <section class="up-kotak up-catat" aria-labelledby="upJudulCatat">
             <div class="up-kotak-head">
-                <h2 id="upJudulCatat">Pembicara <span class="up-hitung" id="upHitung">0</span></h2>
-                <small>Jam dicatat otomatis saat baris ditambahkan dan ikut dicetak di kolom WAKTU.</small>
+                <h2 id="upJudulCatat">Pembicara Dalam Rapat<span class="up-hitung" id="upHitung">0</span></h2>
             </div>
-
-            @if ($boleh)
-            <div class="up-cepat" id="upCepat" aria-label="Tambah cepat dari pimpinan & anggota hadir"></div>
-            @endif
-
             <div class="up-gulir" id="upGulir">
                 <ol class="up-daftar-baris" id="upBaris" aria-label="Urutan pembicara"></ol>
                 <p class="up-kosong" id="upKosong">Belum ada pembicara. @if ($boleh)Klik nama di atas atau ketik nama di bawah lalu tekan Enter.@endif</p>
@@ -58,6 +52,10 @@
                     <label class="visually-hidden" for="upKet">Keterangan</label>
                     <input type="text" id="upKet" placeholder="Ket. (mis. OFF MIC)" maxlength="255">
                     <button type="submit" class="btn up-btn-utama"><i class="mdi mdi-plus"></i> Tambah</button>
+                </div>
+                <div class="up-ket-opsi">
+                    <label class="up-ket-semua"><input type="checkbox" id="upKetSemua"> Terapkan keterangan ke <b>semua giliran</b> orang ini di dokumen ini</label>
+                    <span class="up-ket-tetap-info d-none" id="upKetTetapInfo"></span>
                 </div>
             </form>
             @endif
@@ -138,6 +136,10 @@
                 <div class="up-field">
                     <label class="up-label" for="upAcara">Acara</label>
                     <textarea id="upAcara" data-k="acara" rows="3" maxlength="5000" placeholder="Pokok bahasan rapat"></textarea>
+                </div>
+                <div class="up-field">
+                    <label class="up-label" for="upKetuaCari">Ketua rapat <small>1 orang · dicetak "(Ketua Rapat)" di setiap gilirannya bicara</small></label>
+                    <div class="up-pilih" id="upKetua" data-kunci="ketua"></div>
                 </div>
                 <div class="up-field">
                     <label class="up-label" for="upPimpinanCari">Pimpinan rapat <small>urut · otomatis tercatat hadir</small></label>
@@ -282,7 +284,7 @@
     function saran() { if (sAktif) gambarSaran(); }
     function cepat() {
         if (!BOLEH) return;
-        const urut = [...st.kepala.pimpinan.map(o => ({ ...o, pimpinan: true })), ...st.kepala.kehadiran];
+        const urut = [...st.kepala.ketua.map(o => ({ ...o, ketua: true, pimpinan: true })), ...st.kepala.pimpinan.map(o => ({ ...o, pimpinan: true })), ...st.kepala.kehadiran];
         const unik = [];
         const lihat = new Set();
         urut.forEach(o => { const k = o.id ? 'i' + o.id : 'n' + o.nama.toLowerCase(); if (!lihat.has(k)) { lihat.add(k); unik.push(o); } });
@@ -290,7 +292,7 @@
         const BATAS = 10;
         const tampil = st.cepatSemua || unik.length <= BATAS + 2 ? unik : unik.slice(0, BATAS);
         $('#upCepat').html(unik.length
-            ? tampil.map((o, i) => `<button type="button" class="up-chip${o.pimpinan ? ' pimpinan' : ''}" data-i="${i}" title="Tambahkan ${esc(o.nama)}">${o.pimpinan ? '<i class="mdi mdi-star-outline"></i>' : ''}${esc(o.nama)}</button>`).join('')
+            ? tampil.map((o, i) => `<button type="button" class="up-chip${o.pimpinan ? ' pimpinan' : ''}" data-i="${i}" title="Tambahkan ${esc(o.nama)}">${o.ketua ? '<i class="mdi mdi-gavel"></i>' : o.pimpinan ? '<i class="mdi mdi-star-outline"></i>' : ''}${esc(o.nama)}</button>`).join('')
               + (tampil.length < unik.length ? `<button type="button" class="up-chip lebih" id="upLebih">+${unik.length - tampil.length} lainnya</button>`
                 : (st.cepatSemua && unik.length > BATAS + 2 ? '<button type="button" class="up-chip lebih" id="upLebih">Ringkas</button>' : ''))
             : '<span class="up-cepat-kosong"><i class="mdi mdi-lightbulb-on-outline"></i> Isi pimpinan & kehadiran di Kepala rapat agar namanya muncul di sini sebagai tombol sekali klik.</span>');
@@ -304,9 +306,12 @@
                 <span class="up-no">${i + 1}.</span>
                 ${BOLEH ? '<span class="up-grip" title="Seret untuk memindah" aria-hidden="true"><i class="mdi mdi-drag-vertical"></i></span>' : ''}
                 <input type="text" class="up-nama-isi" value="${esc(b.nama)}" title="${esc(b.nama)}" data-saran="baris" maxlength="500" aria-label="Nama pembicara no. ${i + 1}" ${BOLEH ? '' : 'readonly'}>
+                ${kunciBaris(b) === kunciKetua() ? '<span class="up-ketua-tag" title="Ketua rapat — dicetak (Ketua Rapat)"><i class="mdi mdi-gavel"></i> Ketua Rapat</span>' : ''}
+                ${(() => { const t = tetapUntuk(kunciBaris(b)); return t ? `<span class="up-tetap" title="Keterangan untuk semua giliran ${esc(b.nama)}"><i class="mdi mdi-link-variant"></i> ${esc(t.keterangan)}${BOLEH ? '<button type="button" class="up-tetap-hapus" aria-label="Cabut keterangan tetap"><i class="mdi mdi-close"></i></button>' : ''}</span>` : ''; })()}
                 <input type="text" class="up-ket-isi" value="${esc(b.keterangan || '')}" maxlength="255" placeholder="${BOLEH ? 'ket.' : ''}" aria-label="Keterangan no. ${i + 1}" ${BOLEH ? '' : 'readonly'}>
                 <span class="up-jam" title="Jam dicatat">${b.jam ? esc(b.jam.replace(':', '.')) : ''}</span>
                 ${BOLEH ? `<span class="up-aksi-baris">
+                    <button type="button" class="up-ikon${kunciBaris(b) === kunciKetua() ? ' aktif' : ''}" data-aksi="ketua" title="${kunciBaris(b) === kunciKetua() ? 'Batalkan sebagai ketua rapat' : 'Jadikan ketua rapat'}" aria-label="Jadikan ketua rapat: ${esc(b.nama)}"><i class="mdi mdi-gavel"></i></button>
                     <button type="button" class="up-ikon" data-aksi="sisip" title="Sisipkan pembicara setelah baris ini" aria-label="Sisipkan setelah no. ${i + 1}"><i class="mdi mdi-table-row-plus-after"></i></button>
                     <button type="button" class="up-ikon" data-aksi="naik" title="Naik" aria-label="Naikkan no. ${i + 1}" ${i === 0 ? 'disabled' : ''}><i class="mdi mdi-arrow-up"></i></button>
                     <button type="button" class="up-ikon" data-aksi="turun" title="Turun" aria-label="Turunkan no. ${i + 1}" ${i === st.baris.length - 1 ? 'disabled' : ''}><i class="mdi mdi-arrow-down"></i></button>
@@ -324,7 +329,16 @@
         nama = String(nama || '').trim().replace(/\s+/g, ' ');
         if (!nama) return;
         const dpd = id ? { id } : cocokDpd(nama);
-        const b = { kunci: kunciBaru(), nama, anggota_dpd_id: dpd ? dpd.id : null, keterangan: (ket || '').trim() || null, jam: jamKini().slice(0, 5) };
+        ket = (ket || '').trim().replace(/\s+/g, ' ');
+        const semua = ket && $('#upKetSemua').is(':checked');
+        const b = { kunci: kunciBaru(), nama, anggota_dpd_id: dpd ? dpd.id : null, keterangan: semua ? null : (ket || null), jam: jamKini().slice(0, 5) };
+        if (semua) {
+            const k = kunciOrang(b.anggota_dpd_id, nama);
+            st.kepala.keterangan_tetap = st.kepala.keterangan_tetap.filter(t => kunciOrang(t.id, t.nama) !== k);
+            st.kepala.keterangan_tetap.push({ id: b.anggota_dpd_id, nama, keterangan: ket });
+            $('#upKetSemua').prop('checked', false);
+            simpanKepala(true);
+        }
         const idx = st.baris.findIndex(x => x.kunci === st.sisip);
         const setelah = idx >= 0 ? st.sisip : (st.baris.length ? st.baris[st.baris.length - 1].kunci : null);
         idx >= 0 ? st.baris.splice(idx + 1, 0, b) : st.baris.push(b);
@@ -357,6 +371,13 @@
     const kirimUrut = () => antre({ jenis: 'urut', data: { kunci: st.baris.map(b => b.kunci) } });
 
     if (BOLEH) {
+        const infoTetap = () => {
+            const nama = $('#upNama').val().trim();
+            const dpd = cocokDpd(nama);
+            const t = nama && tetapUntuk(kunciOrang(dpd ? dpd.id : null, dpd ? dpd.nama : nama));
+            $('#upKetTetapInfo').toggleClass('d-none', !t).html(t ? `<i class="mdi mdi-link-variant"></i> Keterangan tetap: <b>${esc(t.keterangan)}</b> ikut tercetak` : '');
+        };
+        $('#upNama').on('input change', infoTetap);
         $('#upTambah').on('submit', function(e) {
             e.preventDefault();
             tambah($('#upNama').val(), null, $('#upKet').val());
@@ -376,13 +397,41 @@
             if (!b) return;
             const nama = $li.find('.up-nama-isi').val().trim().replace(/\s+/g, ' ');
             if (!nama) { $li.find('.up-nama-isi').val(b.nama); return Swal.fire({ icon: 'info', title: 'Nama kosong', text: 'Gunakan tombol × untuk menghapus baris.', timer: 2500, showConfirmButton: false }); }
+            const ketBaru = $li.find('.up-ket-isi').val().trim().replace(/\s+/g, ' ') || null;
+            const ubahKet = $(this).hasClass('up-ket-isi') && ketBaru && ketBaru !== (b.keterangan || null);
+            const kirim = () => {
+                const dpd = cocokDpd(b.nama);
+                b.anggota_dpd_id = dpd ? dpd.id : null;
+                antre({ jenis: 'baris', data: { kunci: b.kunci, nama: b.nama, anggota_dpd_id: b.anggota_dpd_id, keterangan: b.keterangan } });
+                hadirkan(b.nama, b.anggota_dpd_id);
+                gambar();
+            };
             b.nama = nama;
-            b.keterangan = $li.find('.up-ket-isi').val().trim() || null;
-            const dpd = cocokDpd(nama);
-            b.anggota_dpd_id = dpd ? dpd.id : null;
-            antre({ jenis: 'baris', data: { kunci: b.kunci, nama: b.nama, anggota_dpd_id: b.anggota_dpd_id, keterangan: b.keterangan } });
-            hadirkan(b.nama, b.anggota_dpd_id);
-            saran();
+            if (!ubahKet) { b.keterangan = ketBaru; return kirim(); }
+            // keterangan baru: untuk giliran ini saja, atau semua giliran orang ini (keterangan tetap)
+            const n = st.baris.filter(x => kunciBaris(x) === kunciBaris(b)).length;
+            Swal.fire({
+                title: 'Terapkan keterangan', html: `<b>${esc(ketBaru)}</b> untuk <b>${esc(b.nama)}</b><br>`,
+                icon: 'question', showDenyButton: true, showCancelButton: true,
+                confirmButtonText: 'Ini Saja', denyButtonText: 'Semua', cancelButtonText: 'Batal',
+                denyButtonColor: '#548f12'
+            }).then(r => {
+                if (r.isConfirmed) { b.keterangan = ketBaru; kirim(); }
+                else if (r.isDenied) {
+                    b.keterangan = null; // jadi keterangan tetap; keterangan khusus giliran lain tidak ditimpa
+                    kirim();
+                    const dpd = cocokDpd(b.nama);
+                    setTetap(dpd ? dpd.id : null, dpd ? dpd.nama : b.nama, ketBaru);
+                } else { $li.find('.up-ket-isi').val(b.keterangan || ''); }
+            });
+        });
+        $('#upBaris').on('click', '.up-tetap-hapus', function() {
+            const b = st.baris.find(x => x.kunci === $(this).closest('li').data('kunci'));
+            const t = b && tetapUntuk(kunciBaris(b));
+            if (!t) return;
+            Swal.fire({ title: 'Cabut keterangan tetap?', html: `<b>${esc(t.keterangan)}</b> dihapus dari semua giliran <b>${esc(b.nama)}</b>. Keterangan khusus tiap giliran tetap ada.`,
+                icon: 'warning', showCancelButton: true, confirmButtonText: 'Cabut', cancelButtonText: 'Batal', reverseButtons: true })
+                .then(r => r.isConfirmed && setTetap(t.id, t.nama, ''));
         });
         $('#upBaris').on('keydown', 'input', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
         $('#upBaris').on('click', '.up-ikon', function() {
@@ -390,6 +439,12 @@
             const i = st.baris.findIndex(x => x.kunci === kunci);
             const aksi = $(this).data('aksi');
             if (aksi === 'sisip') { st.sisip = st.sisip === kunci ? null : kunci; gambar(); $('#upNama').trigger('focus'); return; }
+            if (aksi === 'ketua') {
+                const b = st.baris[i];
+                if (kunciBaris(b) === kunciKetua()) return jadikanKetua(null);
+                const dpd = b.anggota_dpd_id ? (data.dpd.find(a => +a.id === +b.anggota_dpd_id) || { id: b.anggota_dpd_id, nama: b.nama }) : cocokDpd(b.nama);
+                return jadikanKetua(dpd ? { id: dpd.id, nama: dpd.nama } : { id: null, nama: b.nama });
+            }
             if (aksi === 'hapus') {
                 const b = st.baris[i];
                 return Swal.fire({ title: `Hapus no. ${i + 1}?`, text: b.nama, icon: 'warning', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal', reverseButtons: true })
@@ -451,7 +506,7 @@
         const q = inp.value.trim().toLowerCase().replace(/\s+/g, ' ');
         const al = data.alkel;
         const terkait = new Set((al?.anggota || []).map(a => +a.id));
-        const sudah = mode === 'pimpinan' ? st.kepala.pimpinan : mode === 'kehadiran' ? st.kepala.kehadiran : mode === 'perekam' ? (st.kepala.perekam || []) : [];
+        const sudah = mode === 'pimpinan' ? st.kepala.pimpinan : mode === 'kehadiran' ? st.kepala.kehadiran : mode === 'perekam' ? (st.kepala.perekam || []) : mode === 'ketua' ? st.kepala.ketua : [];
         const dipakai = o => sudah.some(x => samaOrang(x, o));
         if (mode === 'perekam') {
             const isi = data.pegawai.filter(p => !dipakai(p) && (!q || p.nama.toLowerCase().includes(q))).map(p => ({ ...p, pegawai: true }));
@@ -461,13 +516,13 @@
         const grup = [];
         const untukPembicara = mode === 'pembicara' || mode === 'baris';
         // pembicara: semua yang hadir (anggota & peserta lain) selalu di urutan teratas
-        const hadir = untukPembicara ? [...st.kepala.pimpinan, ...st.kepala.kehadiran].filter((o, i, arr) => arr.findIndex(x => samaOrang(x, o)) === i) : [];
+        const hadir = untukPembicara || mode === 'ketua' ? [...st.kepala.ketua, ...st.kepala.pimpinan, ...st.kepala.kehadiran].filter((o, i, arr) => arr.findIndex(x => samaOrang(x, o)) === i) : [];
         if (hadir.length) {
             const isi = hadir.map(o => (o.id && dpd(o.id)) || { id: o.id, nama: o.nama, alkel: [], peran: o.peran || 'Narasumber' })
-                .filter(a => !q || cocokQ(teksCari(a), q));
+                .filter(a => !dipakai(a) && (!q || cocokQ(teksCari(a), q)));
             if (isi.length) grup.push({ judul: 'Hadir di rapat ini', isi });
         }
-        const sudahDiAtas = o => untukPembicara && hadir.some(x => samaOrang(x, o));
+        const sudahDiAtas = o => hadir.some(x => samaOrang(x, o));
         if (al) {
             const isi = al.anggota.map(x => ({ ...(dpd(x.id) || { id: x.id, nama: x.nama, alkel: [] }), jabatan: x.jabatan }))
                 .filter(a => !dipakai(a) && !sudahDiAtas(a) && (!q || cocokQ(teksCari(a), q)));
@@ -496,7 +551,8 @@
             const tag = a.pegawai ? '<em>Pegawai Risalah</em>' : a.narasumber ? '<em>Narasumber</em>' : a.peran ? `<em>${esc(a.peran)}</em>`
                 : (a.alkel || []).length ? a.alkel.map(k => `<em class="${al && +k.id === +al.id ? 'terkait' : ''}">${esc(k.label)}${k.jabatan && k.jabatan !== 'Anggota' ? ' · ' + esc(k.jabatan) : ''}</em>`).join('')
                 : '<em>Anggota DPD</em>';
-            const hadir = (sAktif.inp.dataset.saran === 'pembicara' || sAktif.inp.dataset.saran === 'baris') && !a.narasumber && sudahHadir(a) ? '<i class="up-saran-hadir">hadir</i>' : '';
+            const ketua = !a.pegawai && st.kepala.ketua[0] && samaOrang(st.kepala.ketua[0], a) ? '<i class="up-saran-hadir ketua">Ketua Rapat</i>' : '';
+            const hadir = ketua || ((sAktif.inp.dataset.saran === 'pembicara' || sAktif.inp.dataset.saran === 'baris') && !a.narasumber && sudahHadir(a) ? '<i class="up-saran-hadir">hadir</i>' : '');
             return `<button type="button" class="up-saran-item${i === sAktif.idx ? ' aktif' : ''}" data-i="${i}" role="option">
                 <span class="up-saran-nama"><b>${esc(a.nama)}</b>${a.provinsi ? ` <span>(${esc(a.provinsi)})</span>` : ''}${hadir}</span>
                 <span class="up-saran-alkel">${tag}</span></button>`;
@@ -577,9 +633,9 @@
     }
 
     // ===================== Kepala rapat =====================
-    const ISI_PILIH = { pimpinan: '#upPimpinan', kehadiran: '#upKehadiran', perekam: '#upPerekam' };
-    const ID_CARI = { pimpinan: 'upPimpinanCari', kehadiran: 'upKehadiranCari', perekam: 'upPerekamCari' };
-    const PETUNJUK = { pimpinan: 'Ketik nama anggota, Enter…', kehadiran: 'Ketik nama anggota / peserta lain, Enter…', perekam: 'Ketik nama pegawai, Enter…' };
+    const ISI_PILIH = { ketua: '#upKetua', pimpinan: '#upPimpinan', kehadiran: '#upKehadiran', perekam: '#upPerekam' };
+    const ID_CARI = { ketua: 'upKetuaCari', pimpinan: 'upPimpinanCari', kehadiran: 'upKehadiranCari', perekam: 'upPerekamCari' };
+    const PETUNJUK = { ketua: 'Ketik nama ketua rapat, Enter…', pimpinan: 'Ketik nama anggota, Enter…', kehadiran: 'Ketik nama anggota / peserta lain, Enter…', perekam: 'Ketik nama pegawai, Enter…' };
     // peserta di luar Anggota DPD (diketik manual) punya peran: Narasumber, Anggota DPR RI, …
     const luarDpd = o => !o.id;
     function gambarPilih(kunci) {
@@ -588,18 +644,40 @@
             ? (BOLEH ? `<button type="button" class="up-peran" data-peran="${daftar.indexOf(o)}" title="Ubah peran">${esc(o.peran || 'Narasumber')} <i class="mdi mdi-chevron-down"></i></button>` : `<em class="up-peran">${esc(o.peran || 'Narasumber')}</em>`)
             : '';
         $(ISI_PILIH[kunci]).html(`<ol class="up-pilih-isi">${daftar.map((o, i) => `<li class="${peran(o) ? 'luar' : ''}"><span>${esc(o.nama)}</span>${peran(o)}${BOLEH ? `<button type="button" data-i="${i}" aria-label="Hapus ${esc(o.nama)}"><i class="mdi mdi-close"></i></button>` : ''}</li>`).join('') || (BOLEH ? '' : '<li class="kosong">-</li>')}</ol>
-            ${BOLEH ? `<input type="text" id="${ID_CARI[kunci]}" data-saran="${kunci}" autocomplete="off" placeholder="${PETUNJUK[kunci]}" maxlength="255">` : ''}`);
+            ${BOLEH && !(kunci === 'ketua' && daftar.length) ? `<input type="text" id="${ID_CARI[kunci]}" data-saran="${kunci}" autocomplete="off" placeholder="${PETUNJUK[kunci]}" maxlength="255">` : ''}`);
         if (kunci === 'kehadiran') {
             const luar = daftar.filter(luarDpd).length;
             $('#upHadirHitung').text(daftar.length ? `${daftar.length - luar} anggota${luar ? ' · ' + luar + ' peserta lain' : ''}` : '');
         }
     }
-    const gambarSemuaPilih = () => { gambarPilih('pimpinan'); gambarPilih('kehadiran'); gambarPilih('perekam'); };
+    const gambarSemuaPilih = () => { gambarPilih('ketua'); gambarPilih('pimpinan'); gambarPilih('kehadiran'); gambarPilih('perekam'); };
+
+    // ---- Ketua rapat & keterangan tetap (berlaku untuk semua giliran orang yang sama di dokumen ini) ----
+    const kunciOrang = (id, nama) => id ? 'id' + id : 'n' + String(nama || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const kunciBaris = b => kunciOrang(b.anggota_dpd_id, b.nama);
+    const kunciKetua = () => { const k = st.kepala.ketua[0]; return k ? kunciOrang(k.id, k.nama) : null; };
+    const tetapUntuk = k => st.kepala.keterangan_tetap.find(t => kunciOrang(t.id, t.nama) === k);
+    function setTetap(id, nama, ket) {
+        const k = kunciOrang(id, nama);
+        st.kepala.keterangan_tetap = st.kepala.keterangan_tetap.filter(t => kunciOrang(t.id, t.nama) !== k);
+        ket = String(ket || '').trim().replace(/\s+/g, ' ');
+        if (ket) st.kepala.keterangan_tetap.push({ id: id || null, nama, keterangan: ket });
+        gambar();
+        simpanKepala(true);
+    }
+    function jadikanKetua(o) {
+        st.kepala.ketua = o ? [{ id: o.id || null, nama: o.nama }] : [];
+        if (o && !st.kepala.kehadiran.some(x => samaOrang(x, o))) st.kepala.kehadiran.push(o.id ? { id: o.id, nama: o.nama } : { id: null, nama: o.nama, peran: st.peranTerakhir || 'Narasumber' });
+        gambarSemuaPilih(); gambar(); cepat(); infoAlkel();
+        simpanKepala(true);
+    }
     function isiKepala() {
         const k = st.kepala;
         $('.up-form [data-k]').each(function() { $(this).val(k[$(this).data('k')] || ''); });
         $(`input[name="upSifat"][value="${k.sifat_rapat || 'Terbuka'}"]`).prop('checked', true);
         if (!Array.isArray(k.perekam)) k.perekam = k.perekam ? [{ id: null, nama: String(k.perekam) }] : [];
+        k.ketua = k.ketua_rapat ? [k.ketua_rapat] : (Array.isArray(k.ketua) ? k.ketua : []);
+        if (!Array.isArray(k.keterangan_tetap)) k.keterangan_tetap = [];
         $('#upJudul').text(k.nama_rapat || 'Daftar Urut Pembicara');
         $('#upTautan').html(st.risalah
             ? `<i class="mdi mdi-link-variant"></i> Terhubung ke risalah: <b>${esc(st.risalah.label)}</b>`
@@ -654,6 +732,8 @@
             isi.pimpinan = st.kepala.pimpinan.map(o => o.id ? String(o.id) : 'nama:' + o.nama);
             isi.kehadiran = st.kepala.kehadiran.map(o => o.id ? { id: o.id, nama: o.nama } : { id: null, nama: o.nama, peran: o.peran || 'Narasumber' });
             isi.perekam = (st.kepala.perekam || []).map(o => ({ id: o.id || null, nama: o.nama }));
+            isi.ketua_rapat = st.kepala.ketua[0] ? { id: st.kepala.ketua[0].id || null, nama: st.kepala.ketua[0].nama } : null;
+            isi.keterangan_tetap = st.kepala.keterangan_tetap;
             $('#upJudul').text(isi.nama_rapat || 'Daftar Urut Pembicara');
             antre({ jenis: 'kepala', data: isi });
         };
@@ -691,6 +771,7 @@
             }
             const sama = x => (o.id && x.id === o.id) || x.nama.toLowerCase() === o.nama.toLowerCase();
             st.kepala[kunci] = st.kepala[kunci] || [];
+            if (kunci === 'ketua') { this.value = ''; return jadikanKetua(o); }
             if (!st.kepala[kunci].some(sama)) st.kepala[kunci].push(kunci === 'kehadiran' || o.id ? o : { id: null, nama: o.nama });
             if (kunci === 'pimpinan' && !st.kepala.kehadiran.some(sama)) st.kepala.kehadiran.push(o);
             const id = this.id;
@@ -701,6 +782,7 @@
             const kunci = $(this).closest('.up-pilih').data('kunci');
             st.kepala[kunci].splice($(this).data('i'), 1);
             gambarPilih(kunci); cepat(); saran(); infoAlkel();
+            if (kunci === 'ketua') { gambar(); setTimeout(() => $('#upKetuaCari').trigger('focus'), 0); }
             simpanKepala(true);
         }).on('click', '.up-peran', function() {
             // peran peserta non-anggota DPD: pilih dari daftar atau ketik sendiri

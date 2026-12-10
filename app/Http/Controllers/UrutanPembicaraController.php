@@ -116,6 +116,8 @@ class UrutanPembicaraController extends Controller
             'acara'            => 'nullable|string|max:5000',
             'sekretaris_rapat' => 'nullable|string|max:255',
             'perekam'          => 'nullable|array|max:10',
+            'ketua_rapat'      => 'nullable|array',
+            'keterangan_tetap' => 'nullable|array|max:300',
             'pimpinan'         => 'nullable|array|max:30',
             'kehadiran'        => 'nullable|array|max:200',
         ])) {
@@ -138,6 +140,16 @@ class UrutanPembicaraController extends Controller
             'pimpinan'         => $this->daftarOrang((array) $request->input('pimpinan', [])),
             'kehadiran'        => $this->daftarOrang((array) $request->input('kehadiran', []), true),
         ];
+        if ($request->has('ketua_rapat')) {
+            $isi['ketua_rapat'] = $this->daftarOrang(array_filter([(array) $request->input('ketua_rapat')], fn ($v) => ! empty($v['nama']) || ! empty($v['id'])))[0] ?? null;
+        }
+        if ($request->has('keterangan_tetap')) {
+            $isi['keterangan_tetap'] = collect((array) $request->input('keterangan_tetap'))
+                ->map(fn ($t) => is_array($t) ? ['id' => isset($t['id']) && ctype_digit((string) $t['id']) ? (int) $t['id'] : null,
+                    'nama' => mb_substr(trim((string) ($t['nama'] ?? '')), 0, 255), 'keterangan' => mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($t['keterangan'] ?? ''))), 0, 255)] : null)
+                ->filter(fn ($t) => $t && $t['keterangan'] !== '' && ($t['id'] || $t['nama'] !== ''))
+                ->unique(fn ($t) => UrutanPembicara::kunciOrang($t['id'], $t['nama']))->values()->all();
+        }
         if ($request->has('perekam')) {
             $perekam = $this->daftarPegawai((array) $request->input('perekam', []));
             $isi['perekam_list'] = $perekam;
@@ -361,6 +373,8 @@ class UrutanPembicaraController extends Controller
                 'sekretaris_rapat' => $u->sekretaris_rapat ?? '',
                 'perekam'          => $u->exists ? $this->perekamJson($u) : [['id' => Auth::id(), 'nama' => Auth::user()->nama]],
                 'pimpinan'         => array_values($u->pimpinan ?? []),
+                'ketua_rapat'      => $u->ketua_rapat ?: null,
+                'keterangan_tetap' => array_values($u->keterangan_tetap ?? []),
                 'kehadiran'        => array_values($u->kehadiran ?? []),
             ],
             'risalah'    => $u->risalah ? [

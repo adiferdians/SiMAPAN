@@ -258,4 +258,38 @@ class UrutanPembicaraTest extends TestCase
         $u->update(['perekam_list' => [['id' => $this->lain->id, 'nama' => 'Bani']]]);
         $this->baris(['kunci' => 'kSATU001', 'nama' => 'A'], $this->lain)->assertOk();
     }
+
+    public function test_ketua_rapat_dan_keterangan_tetap_tercetak_per_giliran(): void
+    {
+        $this->baris(['kunci' => 'kSATU001', 'nama' => $this->ketua->nama, 'jam' => '10:00'])->assertOk();
+        $this->baris(['kunci' => 'kDUA0002', 'nama' => 'Adi Ferdian', 'keterangan' => 'OFF MIC'])->assertOk();
+        $this->baris(['kunci' => 'kTIGA003', 'nama' => 'adi  ferdian'])->assertOk();
+        $this->baris(['kunci' => 'kEMPAT04', 'nama' => 'RAPAT : SETUJU'])->assertOk();
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/kepala', [
+            'ketua_rapat' => ['id' => null, 'nama' => 'Adi Ferdian'],
+            'keterangan_tetap' => [['id' => null, 'nama' => 'Adi Ferdian', 'keterangan' => 'DPR Dapil Jateng'], ['id' => $this->ketua->id, 'nama' => 'x', 'keterangan' => '']],
+        ])->assertOk();
+        $u = UrutanPembicara::where('kunci', self::DOK)->first();
+        $this->assertCount(1, $u->keterangan_tetap); // keterangan kosong dibuang
+        $this->actingAs($this->perekam)->getJson('/urutan-pembicara/' . self::DOK . '/data')
+            ->assertJsonPath('kepala.ketua_rapat.nama', 'Adi Ferdian')->assertJsonPath('kepala.keterangan_tetap.0.keterangan', 'DPR Dapil Jateng');
+
+        $teks = $u->baris->map(fn ($b) => $u->teksBaris($b))->all();
+        $this->assertSame([
+            $this->ketua->nama,
+            'Adi Ferdian (Ketua Rapat) (DPR Dapil Jateng OFF MIC)',
+            'adi ferdian (Ketua Rapat) (DPR Dapil Jateng)',
+            'RAPAT : SETUJU',
+        ], array_map(fn ($t) => preg_replace('/\s+/', ' ', $t), $teks));
+
+        $xml = (function ($res) { $z = new \ZipArchive(); $z->open($res->baseResponse->getFile()->getPathname()); $x = $z->getFromName('word/document.xml'); $z->close(); return $x; })(
+            $this->actingAs($this->lain)->get('/urutan-pembicara/' . self::DOK . '/docx'));
+        $this->assertStringContainsString('Adi Ferdian (Ketua Rapat) (DPR Dapil Jateng OFF MIC)', $xml);
+
+        // ketua dicabut → penanda hilang dari semua giliran
+        $this->actingAs($this->perekam)->postJson('/urutan-pembicara/' . self::DOK . '/kepala', ['ketua_rapat' => null])->assertOk();
+        $u->refresh();
+        $this->assertNull($u->ketua_rapat);
+        $this->assertSame('Adi Ferdian (DPR Dapil Jateng OFF MIC)', $u->teksBaris($u->baris[1]));
+    }
 }

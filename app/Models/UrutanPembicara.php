@@ -22,11 +22,11 @@ class UrutanPembicara extends Model
 
     protected $fillable = [
         'kunci', 'risalah_id', 'dibuat_oleh_id', 'nama_rapat', 'tahun_sidang', 'masa_persidangan', 'jenis_rapat', 'sifat_rapat',
-        'tgl', 'tempat', 'waktu_mulai', 'waktu_selesai', 'acara', 'sekretaris_rapat', 'pimpinan', 'kehadiran', 'perekam', 'perekam_list', 'diubah_oleh',
+        'tgl', 'tempat', 'waktu_mulai', 'waktu_selesai', 'acara', 'sekretaris_rapat', 'pimpinan', 'ketua_rapat', 'kehadiran', 'keterangan_tetap', 'perekam', 'perekam_list', 'diubah_oleh',
         'dihapus_oleh', 'risalah_id_sebelum',
     ];
 
-    protected $casts = ['pimpinan' => 'array', 'kehadiran' => 'array', 'perekam_list' => 'array', 'tgl' => 'date'];
+    protected $casts = ['pimpinan' => 'array', 'ketua_rapat' => 'array', 'kehadiran' => 'array', 'keterangan_tetap' => 'array', 'perekam_list' => 'array', 'tgl' => 'date'];
 
     protected static function booted(): void
     {
@@ -45,6 +45,26 @@ class UrutanPembicara extends Model
     {
         $this->forceFill(['dihapus_oleh' => $nama, 'risalah_id_sebelum' => $this->risalah_id, 'risalah_id' => null])->save();
         $this->delete();
+    }
+
+    /** Kunci orang: id Anggota DPD, atau nama (tanpa beda huruf besar/kecil) untuk di luar master */
+    public static function kunciOrang(?int $id, ?string $nama): string
+    {
+        return $id ? 'id' . $id : 'n' . mb_strtolower(preg_replace('/\s+/u', ' ', trim((string) $nama)));
+    }
+
+    /**
+     * Teks cetak baris: "NAMA (Ketua Rapat) (keterangan tetap + keterangan baris)".
+     * Keterangan baris tidak menimpa keterangan tetap, keduanya digabung.
+     */
+    public function teksBaris(UrutanPembicaraBaris $b): string
+    {
+        $k = self::kunciOrang($b->anggota_dpd_id, $b->nama);
+        $ketua = $this->ketua_rapat && self::kunciOrang($this->ketua_rapat['id'] ?? null, $this->ketua_rapat['nama'] ?? '') === $k;
+        $tetap = collect($this->keterangan_tetap ?? [])->first(fn ($t) => self::kunciOrang($t['id'] ?? null, $t['nama'] ?? '') === $k)['keterangan'] ?? '';
+        $ket = trim(trim((string) $tetap) . ' ' . trim((string) $b->keterangan));
+
+        return trim($b->nama . ($ketua ? ' (Ketua Rapat)' : '') . ($ket !== '' ? ' (' . $ket . ')' : ''));
     }
 
     /** Nama perekam (tanda tangan) */
