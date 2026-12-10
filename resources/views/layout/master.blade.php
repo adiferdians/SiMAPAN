@@ -33,18 +33,18 @@
 
 <body>
     @php
-        $akun = Auth::user();
-        $fotoProfil = $akun?->foto_profil
-            ? asset('storage/profile/' . $akun->foto_profil)
-            : asset('assets/images/faces/user.png');
-        $fotoCadangan = asset('assets/images/faces/user.png');
-        // NIP 18 digit -> "19960802 202506 1 004"
-        $nipAkun = preg_replace('/\s+/', '', (string) $akun?->nip);
-        $nipAkun = preg_match('/^\d{18}$/', $nipAkun)
-            ? substr($nipAkun, 0, 8) . ' ' . substr($nipAkun, 8, 6) . ' ' . substr($nipAkun, 14, 1) . ' ' . substr($nipAkun, 15)
-            : $akun?->nip;
-        $roleAkun = $akun?->isAdmin() ? 'Admin' : 'Anggota';
-        [$statusAkun, $kelasStatusAkun, $ketStatusAkun] = $akun ? $akun->penandaStatus() : ['Aktif', 'ok', null];
+    $akun = Auth::user();
+    $fotoProfil = $akun?->foto_profil
+    ? asset('storage/profile/' . $akun->foto_profil)
+    : asset('assets/images/faces/user.png');
+    $fotoCadangan = asset('assets/images/faces/user.png');
+    // NIP 18 digit -> "19960802 202506 1 004"
+    $nipAkun = preg_replace('/\s+/', '', (string) $akun?->nip);
+    $nipAkun = preg_match('/^\d{18}$/', $nipAkun)
+    ? substr($nipAkun, 0, 8) . ' ' . substr($nipAkun, 8, 6) . ' ' . substr($nipAkun, 14, 1) . ' ' . substr($nipAkun, 15)
+    : $akun?->nip;
+    $roleAkun = $akun?->isAdmin() ? 'Admin' : 'Anggota';
+    [$statusAkun, $kelasStatusAkun, $ketStatusAkun] = $akun ? $akun->penandaStatus() : ['Aktif', 'ok', null];
     @endphp
     <!-- Progress bar tipis untuk setiap request AJAX & perpindahan halaman -->
     <div id="ajax-progress" aria-hidden="true"></div>
@@ -91,7 +91,9 @@
                                 <strong>Notifikasi</strong>
                                 <button type="button" class="btn btn-link p-0" id="notifBaca">Tandai dibaca</button>
                             </div>
-                            <div class="notif-list" id="notifList"><div class="notif-empty">Memuat…</div></div>
+                            <div class="notif-list" id="notifList">
+                                <div class="notif-empty">Memuat…</div>
+                            </div>
                         </div>
                     </li>
                     <li class="nav-item nav-profile dropdown">
@@ -170,16 +172,16 @@
                             <span class="menu-title">Risalah</span>
                         </a>
                     </li>
-                    <li class="nav-item @yield('Jadwal')">
-                        <a class="nav-link" href="/allData">
-                            <i class="mdi mdi-calendar-month-outline menu-icon"></i>
-                            <span class="menu-title">Jadwal</span>
-                        </a>
-                    </li>
                     <li class="nav-item @yield('Pembicara')">
                         <a class="nav-link" href="/urutan-pembicara" title="Urutan Pembicara">
                             <i class="mdi mdi-account-voice menu-icon"></i>
                             <span class="menu-title">Urutan Pembicara</span>
+                        </a>
+                    </li>
+                    <li class="nav-item @yield('Jadwal')">
+                        <a class="nav-link" href="/allData">
+                            <i class="mdi mdi-calendar-month-outline menu-icon"></i>
+                            <span class="menu-title">Jadwal</span>
                         </a>
                     </li>
 
@@ -299,7 +301,8 @@
 
             // Progress bar tipis di atas layar selama ada request berjalan
             const bar = document.getElementById('ajax-progress');
-            let active = 0, hideTimer = null;
+            let active = 0,
+                hideTimer = null;
             const start = () => {
                 active++;
                 clearTimeout(hideTimer);
@@ -312,15 +315,29 @@
                 bar.classList.add('done');
                 hideTimer = setTimeout(() => bar.classList.remove('loading', 'done'), 350);
             };
-            axios.interceptors.request.use(cfg => { start(); return cfg; }, err => { stop(); return Promise.reject(err); });
-            axios.interceptors.response.use(res => { stop(); return res; }, err => { stop(); return Promise.reject(err); });
+            axios.interceptors.request.use(cfg => {
+                start();
+                return cfg;
+            }, err => {
+                stop();
+                return Promise.reject(err);
+            });
+            axios.interceptors.response.use(res => {
+                stop();
+                return res;
+            }, err => {
+                stop();
+                return Promise.reject(err);
+            });
 
             // Skeleton modal: modal langsung terbuka dengan kerangka konten selama isi
             // form/detail dimuat dari server, lalu diganti isi asli (dipasang oleh view).
             const MODAL_URL = /^\/?(createRisalah|editRisalah|exportRisalah|imporRisalah|createAnggota|editAnggota|viewAnggota|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|create-anggota-dpd|edit-anggota-dpd|impor-anggota-dpd|viewMasaSidang|anggota\/\d+\/(cuti|dinas-luar))(\/|\?|$)/;
             const SMALL_URL = /^\/?(create-anggota-dpd|edit-anggota-dpd|impor-anggota-dpd|viewAnggota|anggota\/\d+\/(cuti|dinas-luar)|exportRisalah|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|viewMasaSidang)(\/|\?|$)/;
             const skeletonHtml = (rows) => '<div class="modal-skeleton" aria-hidden="true">' +
-                Array.from({ length: rows }, () => '<div class="sk-field"><span class="sk sk-label"></span><span class="sk sk-input"></span></div>').join('') +
+                Array.from({
+                    length: rows
+                }, () => '<div class="sk-field"><span class="sk sk-label"></span><span class="sk sk-input"></span></div>').join('') +
                 '</div>';
             axios.interceptors.request.use(cfg => {
                 const url = (cfg.url || '').replace(location.origin, '');
@@ -340,7 +357,14 @@
             axios.interceptors.response.use(res => res, err => {
                 if (err.config && err.config._modalSkeleton) {
                     $('#myModal').modal('hide');
-                    if (window.Swal) Swal.fire({ icon: 'error', title: 'Gagal memuat', text: 'Data tidak dapat dimuat. Coba lagi.', position: 'top-end', showConfirmButton: false, timer: 2500 });
+                    if (window.Swal) Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal memuat',
+                        text: 'Data tidak dapat dimuat. Coba lagi.',
+                        position: 'top-end',
+                        showConfirmButton: false,
+                        timer: 2500
+                    });
                 }
                 return Promise.reject(err);
             });
@@ -403,8 +427,14 @@
                 foot.className = 'fp-footer';
                 foot.innerHTML = '<button type="button" class="fp-btn fp-clear">Hapus</button>' +
                     '<button type="button" class="fp-btn fp-today">Hari ini</button>';
-                foot.querySelector('.fp-clear').addEventListener('click', () => { fp.clear(); fp.close(); });
-                foot.querySelector('.fp-today').addEventListener('click', () => { fp.setDate(new Date(), true); fp.close(); });
+                foot.querySelector('.fp-clear').addEventListener('click', () => {
+                    fp.clear();
+                    fp.close();
+                });
+                foot.querySelector('.fp-today').addEventListener('click', () => {
+                    fp.setDate(new Date(), true);
+                    fp.close();
+                });
                 fp.calendarContainer.appendChild(foot);
             };
 
@@ -424,7 +454,9 @@
                     prevArrow: '<i class="mdi mdi-chevron-left"></i>',
                     nextArrow: '<i class="mdi mdi-chevron-right"></i>',
                     onReady: (_, __, inst) => addFooter(inst),
-                    onChange: () => inp.dispatchEvent(new Event('change', { bubbles: true })),
+                    onChange: () => inp.dispatchEvent(new Event('change', {
+                        bubbles: true
+                    })),
                 });
                 fp.altInput.placeholder = inp.dataset.placeholder || 'cth. 12 Des 2026';
                 if (inp.title) fp.altInput.title = inp.title;
@@ -436,7 +468,9 @@
             Object.defineProperty(HTMLInputElement.prototype, 'value', {
                 configurable: true,
                 enumerable: desc.enumerable,
-                get() { return desc.get.call(this); },
+                get() {
+                    return desc.get.call(this);
+                },
                 set(v) {
                     desc.set.call(this, v);
                     const fp = this._flatpickr;
@@ -456,7 +490,10 @@
             const start = () => {
                 scan(document);
                 new MutationObserver(muts => muts.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && scan(n))))
-                    .observe(document.body, { childList: true, subtree: true });
+                    .observe(document.body, {
+                        childList: true,
+                        subtree: true
+                    });
             };
             document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
         })();
@@ -470,9 +507,15 @@
                 t = (t || '').trim().replace(/[.,;\s]/g, ':');
                 if (!t) return '';
                 let h, m;
-                if (/^\d{1,2}:\d{1,2}(:\d{1,2})?$/.test(t)) [h, m] = t.split(':').map(Number);
+                if (/^\d{1,2}:\d{1,2}(:\d{1,2})?$/.test(t))[h, m] = t.split(':').map(Number);
                 else if (/^\d{1,4}$/.test(t)) {
-                    if (t.length <= 2) { h = +t; m = 0; } else { h = +t.slice(0, t.length - 2); m = +t.slice(-2); }
+                    if (t.length <= 2) {
+                        h = +t;
+                        m = 0;
+                    } else {
+                        h = +t.slice(0, t.length - 2);
+                        m = +t.slice(-2);
+                    }
                 } else return null;
                 if (h > 23 || m > 59) return null;
                 return pad(h) + ':' + pad(m);
@@ -484,20 +527,25 @@
                 aktif.pop.classList.remove('open');
                 aktif.alt.classList.remove('active');
                 const p = aktif.pop;
-                setTimeout(() => { if (!p.classList.contains('open')) p.hidden = true; }, 160);
+                setTimeout(() => {
+                    if (!p.classList.contains('open')) p.hidden = true;
+                }, 160);
                 aktif = null;
             };
             const posisikan = () => {
                 if (!aktif) return;
-                const r = aktif.alt.getBoundingClientRect(), p = aktif.pop;
+                const r = aktif.alt.getBoundingClientRect(),
+                    p = aktif.pop;
                 if (!r.width && !r.height) return tutup();
-                const h = p.offsetHeight, w = p.offsetWidth;
+                const h = p.offsetHeight,
+                    w = p.offsetWidth;
                 const bawah = window.innerHeight - r.bottom;
                 p.style.top = ((bawah < h + 12 && r.top > bawah) ? r.top - h - 6 : r.bottom + 6) + 'px';
                 p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
             };
             const tandai = (o) => {
-                const v = (o.inp.value || '').slice(0, 5), [h, m] = v ? v.split(':') : ['', ''];
+                const v = (o.inp.value || '').slice(0, 5),
+                    [h, m] = v ? v.split(':') : ['', ''];
                 o.pop.querySelectorAll('.tp-opsi').forEach(b => {
                     const pilih = b.dataset.t === 'h' ? b.dataset.v === h : b.dataset.v === m;
                     b.classList.toggle('selected', pilih);
@@ -514,7 +562,9 @@
                 if (o.inp.value === v) return tandai(o);
                 o.inp.value = v; // setter di bawah memperbarui kotak tampilan
                 tandai(o);
-                if (ubah) o.inp.dispatchEvent(new Event('change', { bubbles: true }));
+                if (ubah) o.inp.dispatchEvent(new Event('change', {
+                    bubbles: true
+                }));
             };
             const buka = (o) => {
                 if (aktif === o) return;
@@ -550,7 +600,8 @@
                 inp.tabIndex = -1;
                 if (inp.id) document.querySelectorAll('label[for="' + inp.id + '"]').forEach(l => l.htmlFor = alt.id);
 
-                let jam = '', menit = '';
+                let jam = '',
+                    menit = '';
                 for (let h = 0; h < 24; h++) jam += `<button type="button" class="tp-opsi" data-t="h" data-v="${pad(h)}">${pad(h)}</button>`;
                 for (let m = 0; m < 60; m += grid) menit += `<button type="button" class="tp-opsi" data-t="m" data-v="${pad(m)}">${pad(m)}</button>`;
                 const pop = document.createElement('div');
@@ -561,33 +612,55 @@
                     <div class="tp-isi"><div class="tp-kolom" data-t="h">${jam}</div><div class="tp-kolom" data-t="m">${menit}</div></div>
                     <div class="fp-footer"><button type="button" class="fp-btn tp-hapus">Hapus</button><button type="button" class="fp-btn fp-today tp-kini">Sekarang</button></div>`;
                 document.body.appendChild(pop);
-                const o = { inp, alt, pop };
+                const o = {
+                    inp,
+                    alt,
+                    pop
+                };
                 inp._tp = o;
 
                 pop.addEventListener('mousedown', e => e.preventDefault()); // fokus tetap di kotak
                 pop.addEventListener('click', (e) => {
                     const b = e.target.closest('button');
                     if (!b) return;
-                    if (b.classList.contains('tp-hapus')) { setel(o, ''); return tutup(); }
+                    if (b.classList.contains('tp-hapus')) {
+                        setel(o, '');
+                        return tutup();
+                    }
                     if (b.classList.contains('tp-kini')) {
                         const d = new Date();
-                        let m = Math.round(d.getMinutes() / langkah) * langkah, h = d.getHours();
-                        if (m >= 60) { m = 0; h = (h + 1) % 24; }
-                        setel(o, pad(h) + ':' + pad(m)); return tutup();
+                        let m = Math.round(d.getMinutes() / langkah) * langkah,
+                            h = d.getHours();
+                        if (m >= 60) {
+                            m = 0;
+                            h = (h + 1) % 24;
+                        }
+                        setel(o, pad(h) + ':' + pad(m));
+                        return tutup();
                     }
                     const [h, m] = (inp.value || '').slice(0, 5).split(':');
                     if (b.dataset.t === 'h') setel(o, b.dataset.v + ':' + (m || '00'));
-                    else { setel(o, (h || '08') + ':' + b.dataset.v); tutup(); }
+                    else {
+                        setel(o, (h || '08') + ':' + b.dataset.v);
+                        tutup();
+                    }
                 });
 
                 const terapkanKetikan = () => {
                     const v = urai(alt.value);
-                    if (v === null) { alt.value = tampil(inp.value); return; }
+                    if (v === null) {
+                        alt.value = tampil(inp.value);
+                        return;
+                    }
                     setel(o, v);
                     alt.value = tampil(inp.value);
                 };
-                alt.addEventListener('focus', () => { if (!alt.readOnly) buka(o); });
-                alt.addEventListener('click', () => { if (!alt.readOnly && !alt.disabled) buka(o); });
+                alt.addEventListener('focus', () => {
+                    if (!alt.readOnly) buka(o);
+                });
+                alt.addEventListener('click', () => {
+                    if (!alt.readOnly && !alt.disabled) buka(o);
+                });
                 alt.addEventListener('input', () => {
                     alt.value = alt.value.replace(/[^\d.:]/g, '');
                     const v = urai(alt.value);
@@ -598,17 +671,29 @@
                     }
                 });
                 alt.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); terapkanKetikan(); tutup(); }
-                    else if (e.key === 'Escape') { alt.value = tampil(inp.value); tutup(); }
-                    else if (e.key === 'Tab') tutup();
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        terapkanKetikan();
+                        tutup();
+                    } else if (e.key === 'Escape') {
+                        alt.value = tampil(inp.value);
+                        tutup();
+                    } else if (e.key === 'Tab') tutup();
                 });
-                alt.addEventListener('blur', () => { terapkanKetikan(); tutup(); });
+                alt.addEventListener('blur', () => {
+                    terapkanKetikan();
+                    tutup();
+                });
 
                 // disabled/readonly/required input asli ikut ke kotak tampilan
                 new MutationObserver(() => {
-                    alt.disabled = inp.disabled; alt.readOnly = inp.readOnly;
+                    alt.disabled = inp.disabled;
+                    alt.readOnly = inp.readOnly;
                     if (alt.disabled && aktif === o) tutup();
-                }).observe(inp, { attributes: true, attributeFilter: ['disabled', 'readonly'] });
+                }).observe(inp, {
+                    attributes: true,
+                    attributeFilter: ['disabled', 'readonly']
+                });
             };
 
             // Nilai diisi lewat script ($('#jam').val('09:30')) → kotak tampilan ikut diperbarui
@@ -616,11 +701,16 @@
             Object.defineProperty(HTMLInputElement.prototype, 'value', {
                 configurable: true,
                 enumerable: desc.enumerable,
-                get() { return desc.get.call(this); },
+                get() {
+                    return desc.get.call(this);
+                },
                 set(v) {
                     desc.set.call(this, v);
                     const o = this._tp;
-                    if (o) { o.alt.value = tampil(desc.get.call(this)); if (aktif === o) tandai(o); }
+                    if (o) {
+                        o.alt.value = tampil(desc.get.call(this));
+                        if (aktif === o) tandai(o);
+                    }
                 }
             });
 
@@ -628,7 +718,9 @@
                 if (aktif && !aktif.pop.contains(e.target) && e.target !== aktif.alt) tutup();
             }, true);
             window.addEventListener('resize', posisikan);
-            document.addEventListener('scroll', (e) => { if (aktif && !aktif.pop.contains(e.target)) posisikan(); }, true);
+            document.addEventListener('scroll', (e) => {
+                if (aktif && !aktif.pop.contains(e.target)) posisikan();
+            }, true);
 
             const scan = (root) => {
                 if (root.matches && root.matches('input[type="time"]')) enhance(root);
@@ -642,9 +734,17 @@
                     m.removedNodes.forEach(n => {
                         if (n.nodeType !== 1) return;
                         const daftar = n.matches('input[type="time"]') ? [n] : [...n.querySelectorAll('input[type="time"]')];
-                        daftar.forEach(i => { if (i._tp && !i.isConnected) { if (aktif === i._tp) tutup(); i._tp.pop.remove(); } });
+                        daftar.forEach(i => {
+                            if (i._tp && !i.isConnected) {
+                                if (aktif === i._tp) tutup();
+                                i._tp.pop.remove();
+                            }
+                        });
                     });
-                })).observe(document.body, { childList: true, subtree: true });
+                })).observe(document.body, {
+                    childList: true,
+                    subtree: true
+                });
             };
             document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
         })();
@@ -664,7 +764,10 @@
                 const $m = $('#myModal');
                 const $body = $m.find('.modal-body');
                 const $footer = $m.find('.modal-footer');
-                if ($body.find('.modal-skeleton').length) { $footer.addClass('d-none').empty(); return; }
+                if ($body.find('.modal-skeleton').length) {
+                    $footer.addClass('d-none').empty();
+                    return;
+                }
                 let $actions = $body.find('.btn-modal, .button-end').last();
                 if (!$actions.length) $actions = $body.find('#btnSimpanTanggal').parent();
                 if (!$actions.length) {
@@ -679,7 +782,9 @@
             };
             $('#myModal').on('show.bs.modal', syncModalFooter);
             // Isi modal yang datang setelah skeleton tampil: pindahkan tombolnya ke footer
-            new MutationObserver(syncModalFooter).observe(document.querySelector('#myModal .modal-body'), { childList: true });
+            new MutationObserver(syncModalFooter).observe(document.querySelector('#myModal .modal-body'), {
+                childList: true
+            });
 
             // Label kolom untuk tampilan kartu tabel di HP
             document.querySelectorAll('.content-wrapper table.table').forEach(table => {
@@ -719,7 +824,9 @@
 
             // ===== Notifikasi (pengingat H-1) =====
             const escHtml = (t) => $('<div>').text(t ?? '').html();
-            const muatNotif = () => axios.get('/notifikasi').then(({ data }) => {
+            const muatNotif = () => axios.get('/notifikasi').then(({
+                data
+            }) => {
                 const n = data.belum_dibaca || 0;
                 $('#notifCount').text(n > 9 ? '9+' : n).toggleClass('d-none', n === 0);
                 const $list = $('#notifList').empty();
@@ -751,8 +858,12 @@
                         cancelButtonText: 'Periksa lagi',
                         reverseButtons: true,
                     }).then(r => {
-                        if (!r.isConfirmed) return Promise.reject({ dibatalkan: true });
-                        return axios.post(url, Object.assign({}, payload, { abaikan_bentrok: 1 }));
+                        if (!r.isConfirmed) return Promise.reject({
+                            dibatalkan: true
+                        });
+                        return axios.post(url, Object.assign({}, payload, {
+                            abaikan_bentrok: 1
+                        }));
                     });
                 });
             };
@@ -765,11 +876,20 @@
                 if (!$sel.length) return;
                 const reset = () => $sel.find('option').each(function() {
                     const asli = this.dataset.label;
-                    if (asli !== undefined) { this.textContent = asli; delete this.dataset.label; }
+                    if (asli !== undefined) {
+                        this.textContent = asli;
+                        delete this.dataset.label;
+                    }
                     this.disabled = false;
                 });
                 if (!tgl) return reset();
-                axios.get('/anggota/tidak-tersedia', { params: { tgl } }).then(({ data }) => {
+                axios.get('/anggota/tidak-tersedia', {
+                    params: {
+                        tgl
+                    }
+                }).then(({
+                    data
+                }) => {
                     reset();
                     const jenis = data.jenis || {};
                     const cuti = new Set((data.id || []).map(String));
@@ -782,17 +902,28 @@
                 }).catch(() => {});
             };
             window.tandaiCuti = tandaiCuti;
-            $(document).on('change', '#myModal #tgl', function() { tandaiCuti(this.value); });
-            $(document).on('change', '#rdp #rd_tgl', function() { tandaiCuti(this.value, '#rdp'); });
+            $(document).on('change', '#myModal #tgl', function() {
+                tandaiCuti(this.value);
+            });
+            $(document).on('change', '#rdp #rd_tgl', function() {
+                tandaiCuti(this.value, '#rdp');
+            });
             new MutationObserver(() => {
                 const t = document.querySelector('#myModal #tgl');
-                if (t && !t.dataset.cutiCek) { t.dataset.cutiCek = '1'; tandaiCuti(t.value); }
-            }).observe(document.querySelector('#myModal .modal-body'), { childList: true });
+                if (t && !t.dataset.cutiCek) {
+                    t.dataset.cutiCek = '1';
+                    tandaiCuti(t.value);
+                }
+            }).observe(document.querySelector('#myModal .modal-body'), {
+                childList: true
+            });
 
             // ===== Widget beban kerja pegawai =====
             (function() {
-                const $w = $('#bkWidget'), $list = $('#bkList');
-                let dimuat = false, msId = '';
+                const $w = $('#bkWidget'),
+                    $list = $('#bkList');
+                let dimuat = false,
+                    msId = '';
                 const inisial = n => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
                 const render = (data) => {
                     $('#bkSub').text(data.masa_sidang ? `${data.data.length} pegawai bertugas` : 'Semua masa sidang sudah tervalidasi');
@@ -810,7 +941,11 @@
                     const maks = data.maks || 1;
                     $list.html(data.data.map((p, i) => {
                         const seg = (n, k) => n ? `<span class="bk-${k}" style="width:${n / maks * 100}%" title="${k}: ${n}"></span>` : '';
-                        const rinci = [['perekam', 'rekam'], ['transkrip', 'transkrip'], ['editor', 'edit']].filter(([k]) => p[k]).map(([k, t]) => `${p[k]} ${t}`).join(' · ');
+                        const rinci = [
+                            ['perekam', 'rekam'],
+                            ['transkrip', 'transkrip'],
+                            ['editor', 'edit']
+                        ].filter(([k]) => p[k]).map(([k, t]) => `${p[k]} ${t}`).join(' · ');
                         // Durasi rapat yang ditranskrip (menit) -> "2 j 15 m"
                         const mnt = p.menit_transkrip || 0;
                         const durasi = mnt ? `<span class="bk-durasi" title="Total durasi rapat yang ditranskrip"><i class="mdi mdi-timer-outline"></i>${[Math.floor(mnt / 60) ? Math.floor(mnt / 60) + ' j' : '', mnt % 60 ? mnt % 60 + ' m' : ''].filter(Boolean).join(' ')}</span>` : '';
@@ -827,8 +962,17 @@
                 const muat = (id) => {
                     $list.addClass('loading');
                     if (!dimuat) $list.html('<div class="bk-kosong"><span class="bk-spin"></span>Memuat data…</div>');
-                    return axios.get('/dashboard/beban-kerja', { params: id ? { masa_sidang_id: id } : {} })
-                        .then(({ data }) => { dimuat = true; render(data); })
+                    return axios.get('/dashboard/beban-kerja', {
+                            params: id ? {
+                                masa_sidang_id: id
+                            } : {}
+                        })
+                        .then(({
+                            data
+                        }) => {
+                            dimuat = true;
+                            render(data);
+                        })
                         .catch(() => $list.html('<div class="bk-kosong"><i class="mdi mdi-alert-circle-outline"></i>Gagal memuat data.</div>'))
                         .finally(() => $list.removeClass('loading'));
                 };
@@ -841,7 +985,9 @@
                 };
                 $('#bkFab').on('click', () => buka(!$w.hasClass('open')));
                 $('#bkTutup').on('click', () => buka(false));
-                $(document).on('keydown', e => { if (e.key === 'Escape' && $w.hasClass('open') && !$('.modal.show').length) buka(false); });
+                $(document).on('keydown', e => {
+                    if (e.key === 'Escape' && $w.hasClass('open') && !$('.modal.show').length) buka(false);
+                });
                 // Klik di luar panel Kinerja -> panel menutup (kecuali di modal / dialog yang sedang terbuka)
                 document.addEventListener('pointerdown', function(e) {
                     if (!$w.hasClass('open')) return;
