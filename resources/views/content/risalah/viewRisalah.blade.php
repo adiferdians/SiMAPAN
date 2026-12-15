@@ -108,7 +108,7 @@
                 <dt>Unit kerja</dt><dd>{{ $r->unit_kerja ?: '–' }}</dd>
                 <dt>Rapat</dt><dd>{{ $r->rapat }}</dd>
                 <dt>Masa sidang</dt><dd>{{ $r->masa_sidang ?: '–' }}</dd>
-                <dt>Agenda</dt><dd class="rdp-agenda">{!! $r->agenda !!}</dd>
+                <dt>Agenda</dt><dd class="rdp-agenda">{!! $r->agenda !!}{{-- aman: dibersihkan HtmlAman di model Risalah --}}</dd>
             </dl>
 
             <div class="rdp-form agf-form">

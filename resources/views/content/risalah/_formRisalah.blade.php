@@ -127,7 +127,7 @@
 
             <div class="agf-field agf-agenda">
                 <label for="agenda">Agenda <b>*</b></label>
-                <div id="agenda">{!! $r?->agenda !!}</div>
+                <div id="agenda">{!! $r?->agenda !!}{{-- aman: dibersihkan HtmlAman di model Risalah --}}</div>
             </div>
         </section>
     </div>

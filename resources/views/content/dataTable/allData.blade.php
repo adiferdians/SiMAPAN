@@ -143,10 +143,10 @@
         const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
+        // DOMParser tidak menjalankan script/onerror, beda dengan innerHTML pada elemen dokumen
         const teksPolos = (html) => {
-            const d = document.createElement('div');
-            d.innerHTML = String(html ?? '');
-            return (d.textContent || '').replace(/\s+/g, ' ').trim();
+            const d = new DOMParser().parseFromString(String(html ?? ''), 'text/html');
+            return (d.body.textContent || '').replace(/\s+/g, ' ').trim();
         };
         const judul = (ikon, teks) => `<span class="tb-judul"><i class="mdi ${ikon}"></i>${teks}</span>`;
         const fmtTgl = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: '2-digit', month: 'short' });
