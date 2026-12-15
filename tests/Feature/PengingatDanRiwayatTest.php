@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Anggota;
+use App\Models\MasaSidang;
 use App\Models\Risalah;
 use App\Models\RisalahPerubahan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,6 +32,8 @@ class PengingatDanRiwayatTest extends TestCase
         $this->admin = $this->makeAnggota(['nama' => 'Admin Risalah', 'email' => 'admin@dpd.go.id', 'role' => 'admin']);
         DB::table('unit_kerjas')->insert(['nama' => 'Komite I', 'deskripsi' => 'Komite', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('ruang_rapats')->insert(['nama' => 'Ruang Sriwijaya', 'gedung' => 'B', 'lantai' => '2', 'created_at' => now(), 'updated_at' => now()]);
+        // Kolom risalahs.masa_sidang wajib diisi; label diambil dari data masa sidang saat risalah disimpan
+        MasaSidang::create(['nama' => 'MS II', 'start_date' => '2026-11-01', 'end_date' => null, 'tahun_sidang' => '2026/2027']);
     }
 
     protected function tearDown(): void
