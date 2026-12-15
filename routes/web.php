@@ -55,7 +55,6 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/storeAnggota/{id}', [AnggotaController::class, 'store']);
     Route::get('/viewAnggota/{id}', [AnggotaController::class, 'showAnggota']);
     Route::get('/editAnggota/{id}', [AnggotaController::class, 'editAnggota']);
-    Route::post('deleteAnggota/{id}', [AnggotaController::class, 'destroyAnggota']);
 
     Route::get('/anggota/{id}/{slug}', [AnggotaController::class, 'cuti'])->whereNumber('id')->whereIn('slug', ['cuti', 'dinas-luar']);
     Route::post('/anggota/{id}/{slug}', [AnggotaController::class, 'storeCuti'])->whereNumber('id')->whereIn('slug', ['cuti', 'dinas-luar']);
@@ -73,7 +72,6 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/storeRisalah/{id}', [RisalahController::class, 'store']);
     Route::get('/viewRisalah/{id}', [RisalahController::class, 'showRisalah']);
     Route::get('/editRisalah/{id}', [RisalahController::class, 'editRisalah']);
-    Route::post('/deleteRisalah/{id}', [RisalahController::class, 'destroyRisalah']);
     Route::get('/exportRisalah', [RisalahController::class, 'export']);
     Route::post('/getExport', [RisalahController::class, 'exportExcel'])->name('risalah.export');
     Route::get('/imporRisalah', [ImporRisalahController::class, 'form']);
@@ -86,25 +84,31 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/allData', [JadwalController::class, 'viewAllData']);
     Route::get('/viewMasaSidang', [JadwalController::class, 'viewMS']);
-    Route::post('/simpanMasaSidang', [JadwalController::class, 'send'])->name('masaSidang.simpan');
     Route::get('/getMasaSidangList', [JadwalController::class, 'getMasaSidangList']);
     Route::get('/dataJadwal', [JadwalController::class, 'dataJadwal']);
     Route::get('/getListTahun', [JadwalController::class, 'getListTahun']);
 
 
     Route::get('/ruang-rapat', [RuangRapatController::class, 'index']);
-    Route::get('/create-ruang-rapat', [RuangRapatController::class, 'createRuangRapat']);
     Route::get('/view-ruang-rapat/{id}', [RuangRapatController::class, 'showRuangRapat'])->whereNumber('id');
-    Route::post('/store-ruang-rapat', [RuangRapatController::class, 'storeRuangRapat']);
-    Route::get('/edit-ruang-rapat/{id}', [RuangRapatController::class, 'editRuangRapat']);
-    Route::post('/delete-ruang-rapat/{id}', [RuangRapatController::class, 'destroyRuangRapat']);
 
     Route::get('/unit-kerja', [UnitKerjaController::class, 'index']);
-    Route::get('/create-unit-kerja', [UnitKerjaController::class, 'createUnitKerja']);
     Route::get('/view-unit-kerja/{id}', [UnitKerjaController::class, 'showUnitKerja'])->whereNumber('id');
-    Route::post('/store-unit-kerja', [UnitKerjaController::class, 'storeUnitKerja']);
-    Route::get('/edit-unit-kerja/{id}', [UnitKerjaController::class, 'editUnitKerja']);
-    Route::post('/delete-unit-kerja/{id}', [UnitKerjaController::class, 'destroyUnitKerja']);
+
+    // Hanya admin (dicek di server, bukan hanya disembunyikan di tampilan)
+    Route::middleware('admin')->group(function () {
+        Route::post('deleteAnggota/{id}', [AnggotaController::class, 'destroyAnggota']);
+        Route::post('/deleteRisalah/{id}', [RisalahController::class, 'destroyRisalah']);
+        Route::post('/simpanMasaSidang', [JadwalController::class, 'send'])->name('masaSidang.simpan');
+        Route::get('/create-ruang-rapat', [RuangRapatController::class, 'createRuangRapat']);
+        Route::post('/store-ruang-rapat', [RuangRapatController::class, 'storeRuangRapat']);
+        Route::get('/edit-ruang-rapat/{id}', [RuangRapatController::class, 'editRuangRapat']);
+        Route::post('/delete-ruang-rapat/{id}', [RuangRapatController::class, 'destroyRuangRapat']);
+        Route::get('/create-unit-kerja', [UnitKerjaController::class, 'createUnitKerja']);
+        Route::post('/store-unit-kerja', [UnitKerjaController::class, 'storeUnitKerja']);
+        Route::get('/edit-unit-kerja/{id}', [UnitKerjaController::class, 'editUnitKerja']);
+        Route::post('/delete-unit-kerja/{id}', [UnitKerjaController::class, 'destroyUnitKerja']);
+    });
 
     // Master Anggota DPD RI (senator)
     Route::get('/anggota-dpd', [AnggotaDpdController::class, 'index']);

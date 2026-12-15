@@ -114,6 +114,7 @@ class PenyelesaianRisalahTest extends TestCase
     public function test_validator_bisa_diganti_manual_dan_tidak_tertimpa_otomatis(): void
     {
         $r = $this->risalah();
+        $this->rudi->update(['role' => 'admin']); // validasi hanya oleh admin
         $this->actingAs($this->rudi)->postJson("/risalah/changeStatus/{$r->id}", ['status' => 'Risalah Validasi'])->assertStatus(201);
         $this->assertSame('Rudi', $r->fresh()->validator);
 

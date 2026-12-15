@@ -149,6 +149,7 @@ class PetugasMultiTest extends TestCase
     {
         $this->kirim()->assertStatus(201);
         $r = Risalah::firstOrFail();
+        $this->p['Arif']->update(['role' => 'admin']); // validasi hanya oleh admin
         $this->actingAs($this->p['Arif'])->postJson("/risalah/changeStatus/{$r->id}", ['status' => 'Risalah Validasi'])->assertStatus(201);
         $this->assertSame(['Arif'], $r->fresh()->petugasPeran('validator')->pluck('nama')->all());
 

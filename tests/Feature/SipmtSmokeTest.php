@@ -368,4 +368,80 @@ class SipmtSmokeTest extends TestCase
         $this->asAdmin()->postJson("/delete-unit-kerja/{$unit->id}")->assertOk();
         $this->assertSame(1, UnitKerja::count());
     }
+
+    // ---------------- Hak akses admin ----------------
+
+    private function asAnggota(Anggota $a)
+    {
+        return $this->actingAs($a)->withSession([
+            'id' => $a->id, 'nama' => $a->nama, 'role' => $a->role, 'jabatan' => $a->jabatan, 'nip' => $a->nip,
+        ]);
+    }
+
+    public function test_anggota_biasa_ditolak_pada_aksi_khusus_admin(): void
+    {
+        $biasa = $this->makeAnggota();
+        $lain = $this->makeAnggota();
+        $risalah = $this->makeRisalah();
+        $ruang = RuangRapat::firstOrFail();
+        $unit = UnitKerja::firstOrFail();
+        $msSebelum = MasaSidang::orderBy('id')->get(['nama', 'start_date', 'end_date'])->toArray();
+
+        $ditolak = [
+            ['POST', "/deleteAnggota/{$lain->id}", []],
+            ['POST', "/deleteRisalah/{$risalah->id}", []],
+            ['POST', '/simpanMasaSidang', ['masa_sidang' => [['id' => 1, 'tanggal_mulai' => '2026-01-01', 'tanggal_selesai' => '2026-02-01']]]],
+            ['POST', '/store-ruang-rapat', ['nama' => 'Ruang Baru', 'gedung' => 'A', 'lantai' => '1']],
+            ['POST', "/delete-ruang-rapat/{$ruang->id}", []],
+            ['POST', '/store-unit-kerja', ['nama' => 'Komite Baru', 'deskripsi' => 'd']],
+            ['POST', "/delete-unit-kerja/{$unit->id}", []],
+            ['GET', '/create-ruang-rapat', []],
+            ['GET', "/edit-ruang-rapat/{$ruang->id}", []],
+            ['GET', '/create-unit-kerja', []],
+            ['GET', "/edit-unit-kerja/{$unit->id}", []],
+        ];
+        foreach ($ditolak as [$metode, $url, $data]) {
+            $this->asAnggota($biasa)->json($metode, $url, $data)
+                ->assertStatus(403)->assertJson(['success' => false]);
+        }
+        // Halaman biasa (bukan AJAX) juga ditolak
+        $this->asAnggota($biasa)->get('/create-ruang-rapat')->assertForbidden();
+
+        // Tidak ada data yang berubah
+        $this->assertNotNull(Anggota::find($lain->id));
+        $this->assertNotNull(Risalah::find($risalah->id));
+        $this->assertSame(1, RuangRapat::count());
+        $this->assertSame(1, UnitKerja::count());
+        $this->assertSame($msSebelum, MasaSidang::orderBy('id')->get(['nama', 'start_date', 'end_date'])->toArray());
+
+        // Admin tetap bisa
+        $this->asAdmin()->get('/create-ruang-rapat')->assertOk();
+        $this->asAdmin()->postJson("/delete-unit-kerja/{$unit->id}")->assertOk();
+        $this->asAdmin()->postJson("/deleteAnggota/{$lain->id}")->assertOk();
+    }
+
+    public function test_validasi_risalah_hanya_oleh_admin(): void
+    {
+        $biasa = $this->makeAnggota();
+        $risalah = $this->makeRisalah(['status' => 'Perekaman']);
+
+        // Status biasa tetap boleh diubah anggota
+        $this->asAnggota($biasa)->postJson("/risalah/changeStatus/{$risalah->id}", ['status' => 'Belum Terlaksana'])->assertStatus(201);
+        $this->assertSame('Belum Terlaksana', $risalah->fresh()->status);
+
+        // Menaikkan ke Validasi ditolak
+        $risalah->update(['status' => 'Risalah Sementara']);
+        $this->asAnggota($biasa)->postJson("/risalah/changeStatus/{$risalah->id}", ['status' => 'Risalah Validasi'])
+            ->assertStatus(403)->assertJson(['success' => false]);
+        $this->assertSame('Risalah Sementara', $risalah->fresh()->status);
+
+        // Membatalkan validasi juga ditolak
+        $risalah->update(['status' => 'Risalah Validasi']);
+        $this->asAnggota($biasa)->postJson("/risalah/changeStatus/{$risalah->id}", ['status' => 'Belum Terlaksana'])->assertStatus(403);
+        $this->assertSame('Risalah Validasi', $risalah->fresh()->status);
+
+        // Admin boleh
+        $this->asAdmin()->postJson("/risalah/changeStatus/{$risalah->id}", ['status' => 'Belum Terlaksana'])->assertStatus(201);
+        $this->assertSame('Belum Terlaksana', $risalah->fresh()->status);
+    }
 }

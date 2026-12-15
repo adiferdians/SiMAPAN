@@ -50,9 +50,11 @@
                                 <span class="dropdown-item text-muted">Memuat...</span>
                             </div>
                         </div>
+                        @if (auth()->user()?->isAdmin())
                         <button type="button" class="btn btn-outline-dark" onclick="viewMasaSidang()" title="Atur Rentang Tanggal" aria-label="Atur rentang tanggal masa sidang">
                             <i class="mdi mdi-dots-vertical"></i>
                         </button>
+                        @endif
                     </div>
                 </div>
             </div>

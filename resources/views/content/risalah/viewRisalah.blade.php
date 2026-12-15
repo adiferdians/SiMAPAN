@@ -24,7 +24,7 @@
     } elseif ($berikut && \App\Models\Risalah::wajibPerekam($berikut) && ! $adaPerekam) {
         $alasanTahan = 'Isi perekam dulu';
     }
-    $mundur = $tahap > 0 && $bolehUbahStatus($semua[$tahap - 1]) ? array_reverse(array_slice($semua, 0, $tahap)) : [];
+    $mundur = $tahap > 0 && ($admin || ! $sudahValidasi) && $bolehUbahStatus($semua[$tahap - 1]) ? array_reverse(array_slice($semua, 0, $tahap)) : [];
 
     // Petugas
     $peran = ['perekam' => ['Perekam', 'mdi-microphone-outline'], 'transkrip' => ['Transkrip', 'mdi-keyboard-outline'], 'editor' => ['Editor', 'mdi-file-document-edit-outline']];
