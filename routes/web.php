@@ -94,12 +94,14 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/ruang-rapat', [RuangRapatController::class, 'index']);
     Route::get('/create-ruang-rapat', [RuangRapatController::class, 'createRuangRapat']);
+    Route::get('/view-ruang-rapat/{id}', [RuangRapatController::class, 'showRuangRapat'])->whereNumber('id');
     Route::post('/store-ruang-rapat', [RuangRapatController::class, 'storeRuangRapat']);
     Route::get('/edit-ruang-rapat/{id}', [RuangRapatController::class, 'editRuangRapat']);
     Route::post('/delete-ruang-rapat/{id}', [RuangRapatController::class, 'destroyRuangRapat']);
 
     Route::get('/unit-kerja', [UnitKerjaController::class, 'index']);
     Route::get('/create-unit-kerja', [UnitKerjaController::class, 'createUnitKerja']);
+    Route::get('/view-unit-kerja/{id}', [UnitKerjaController::class, 'showUnitKerja'])->whereNumber('id');
     Route::post('/store-unit-kerja', [UnitKerjaController::class, 'storeUnitKerja']);
     Route::get('/edit-unit-kerja/{id}', [UnitKerjaController::class, 'editUnitKerja']);
     Route::post('/delete-unit-kerja/{id}', [UnitKerjaController::class, 'destroyUnitKerja']);
@@ -107,6 +109,7 @@ Route::middleware(['auth'])->group(function () {
     // Master Anggota DPD RI (senator)
     Route::get('/anggota-dpd', [AnggotaDpdController::class, 'index']);
     Route::get('/create-anggota-dpd', [AnggotaDpdController::class, 'create']);
+    Route::get('/view-anggota-dpd/{id}', [AnggotaDpdController::class, 'show'])->whereNumber('id');
     Route::get('/edit-anggota-dpd/{id}', [AnggotaDpdController::class, 'edit'])->whereNumber('id');
     Route::post('/store-anggota-dpd', [AnggotaDpdController::class, 'store']);
     Route::post('/delete-anggota-dpd/{id}', [AnggotaDpdController::class, 'destroy'])->whereNumber('id');

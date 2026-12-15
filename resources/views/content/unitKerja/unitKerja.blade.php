@@ -41,12 +41,12 @@
                                      <th>
                                          <h5 class="th-text">Alat kelengkapan</h5>
                                      </th>
-                                     <th class="text-end">Aksi</th>
+                                     @if (auth()->user()?->role === 'admin')<th class="text-end">Aksi</th>@endif
                                  </tr>
                              </thead>
                              <tbody>
                                  @forelse($unit as $item)
-                                 <tr>
+                                 <tr class="baris-detail" data-detail="/view-unit-kerja/{{$item->id}}" data-judul="Data Unit Kerja" tabindex="0" title="Klik untuk melihat detail">
                                      <td class="font-weight-bold">{{ $unit->firstItem() + $loop->index }}</td>
                                      <td class="font-weight-bold">{{$item->nama}}</td>
                                      <td class="font-weight-bold">{{$item->deskripsi}}</td>

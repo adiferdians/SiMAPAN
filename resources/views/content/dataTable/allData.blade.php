@@ -187,6 +187,45 @@
             ],
         });
 
+        // Klik baris: detail singkat jadwal (data penting saja)
+        const fmtPanjang = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        const ikonStatus = { 'Belum Terlaksana': 'off', 'Risalah Validasi': 'ok' };
+        tabel.on('rowClick', (e, row) => {
+            const r = row.getData();
+            const d = r.tgl ? new Date(r.tgl + 'T00:00:00') : null;
+            const waktu = [d && !isNaN(d) ? fmtPanjang.format(d) : (r.tgl || ''), r.jam ? String(r.jam).slice(0, 5) + ' WIB' : ''].filter(Boolean).join(' · ');
+            let agenda = teksPolos(r.agenda);
+            if (agenda.length > 260) agenda = agenda.slice(0, 257).trim() + '…';
+            const item = (ikon, label, nilai, lebar) => `<div class="ad-item ${lebar ? 'ad-wide' : ''}"><span class="ad-ikon"><i class="mdi ${ikon}"></i></span>
+                <div><small>${label}</small><strong title="${escapeHtml(nilai)}">${escapeHtml(nilai || '-')}</strong></div></div>`;
+            const buka = `/risalah?buka=${encodeURIComponent(r.id)}${r.tgl ? `&dari=${r.tgl}&sampai=${r.tgl}` : ''}`;
+            $('.modal-title').html('Detail Jadwal');
+            $('.modal-dialog').removeClass('modal-xl');
+            $('.modal-body').html(`<div class="anggota-detail detail-ringkas">
+                <div class="ad-head">
+                    <span class="ad-foto ad-ikon-besar"><i class="mdi mdi-calendar-clock"></i></span>
+                    <div class="ad-identitas">
+                        <h4>${escapeHtml([r.rapat, r.unit_kerja].filter(Boolean).join(' ') || 'Rapat')}</h4>
+                        <p>${escapeHtml(waktu || '-')}</p>
+                        <div class="ad-badges">${r.status ? `<span class="ad-badge ${ikonStatus[r.status] || 'role'}"><i class="mdi mdi-progress-check"></i>${escapeHtml(r.status)}</span>` : ''}</div>
+                    </div>
+                </div>
+                <div class="ad-grid">
+                    ${item('mdi-map-marker-outline', 'Tempat', r.tempat, true)}
+                    ${item('mdi-microphone-outline', 'Perekam', perekam(r))}
+                    ${item('mdi-file-document-edit-outline', 'Transkrip', r.transkrip)}
+                    ${item('mdi-account-edit-outline', 'Editor', r.editor)}
+                    ${item('mdi-text-box-outline', 'Agenda', agenda, true)}
+                </div>
+            </div>
+            <div class="btn-modal">
+                <button type="button" class="btn btn-secondary" id="cancle">Tutup</button>
+                <a class="btn btn-info" href="${buka}"><i class="mdi mdi-open-in-app"></i> Buka di Risalah</a>
+            </div>`);
+            $('#cancle').on('click', () => $('#myModal').modal('hide'));
+            $('#myModal').modal('show');
+        });
+
         const tampilJumlah = (n) => {
             const total = tabel.getDataCount();
             $('#jumlahJadwal').text(n === total ? `${total} jadwal` : `${n} dari ${total} jadwal`);

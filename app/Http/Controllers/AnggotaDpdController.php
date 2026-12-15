@@ -43,6 +43,37 @@ class AnggotaDpdController extends Controller
         ]);
     }
 
+    /** Detail ringkas: identitas, alat kelengkapan (tahun sidang terbaru), keaktifan bicara */
+    public function show($id)
+    {
+        $a = AnggotaDpd::findOrFail($id);
+        $tahun = AlatKelengkapan::tahunTerbaru();
+        $alkel = $tahun ? $a->alkel()->wherePivot('tahun_sidang', $tahun)->get()
+            ->sortBy(fn ($k) => [AlatKelengkapan::peringkatJabatan($k->pivot->jabatan), $k->urut]) : collect();
+        $bicara = DB::table('urutan_pembicara_baris as b')->join('urutan_pembicaras as u', 'u.id', '=', 'b.urutan_pembicara_id')
+            ->whereNull('u.deleted_at')->where('b.anggota_dpd_id', $a->id);
+        $terakhir = (clone $bicara)->max('u.tgl');
+
+        return view('content.partials.detail', [
+            'ikon'   => 'mdi-account-tie',
+            'judul'  => $a->nama,
+            'sub'    => collect([$a->no_anggota, $a->provinsi])->filter()->implode(' · '),
+            'badges' => [[$a->aktif ? 'Aktif' : 'Nonaktif', $a->aktif ? 'ok' : 'off', 'mdi-circle-medium']],
+            'info'   => [
+                ['mdi-pound', 'No anggota', $a->no_anggota],
+                ['mdi-map-marker-outline', 'Provinsi', $a->provinsi],
+                ['mdi-microphone-outline', 'Tercatat berbicara', (clone $bicara)->count() . ' kali · ' . (clone $bicara)->distinct()->count('u.id') . ' rapat'],
+                ['mdi-calendar-clock-outline', 'Terakhir berbicara', $terakhir ? \Carbon\Carbon::parse($terakhir)->locale('id')->isoFormat('D MMM YYYY') : null],
+                ['mdi-note-text-outline', 'Keterangan', $a->keterangan, true],
+            ],
+            'daftar' => [
+                'judul'  => 'Alat kelengkapan' . ($tahun ? ' · TS ' . $tahun : ''),
+                'isi'    => $alkel->map(fn ($k) => [$k->nama . ($k->singkatan ? ' (' . $k->singkatan . ')' : ''), $k->pivot->jabatan, $k->pivot->jabatan !== 'Anggota'])->values()->all(),
+                'kosong' => 'Belum tercatat di alat kelengkapan mana pun.',
+            ],
+        ]);
+    }
+
     public function create()
     {
         $this->wajibAdmin();

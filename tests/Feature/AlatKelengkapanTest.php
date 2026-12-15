@@ -166,4 +166,17 @@ class AlatKelengkapanTest extends TestCase
         $this->actingAs($this->admin)->postJson('/urutan-pembicara/dALK00000001/ambil-risalah', ['risalah_id' => $r->id])->assertOk()
             ->assertJsonCount(1, 'kepala.pimpinan')->assertJsonPath('kepala.pimpinan.0.nama', 'Pimpinan Lain');
     }
+
+    public function test_detail_ringkas_anggota_dpd_unit_kerja_ruang_rapat(): void
+    {
+        $a = AnggotaDpd::create(['no_anggota' => 'B-7', 'nama' => 'Dr. Uji Detail', 'provinsi' => 'ACEH']);
+        $a->alkel()->attach(AlatKelengkapan::where('singkatan', 'BK')->value('id'), ['tahun_sidang' => '2026/2027', 'jabatan' => 'Ketua']);
+        $this->actingAs($this->admin)->get('/view-anggota-dpd/' . $a->id)->assertOk()->assertSee('Dr. Uji Detail')->assertSee('B-7 · ACEH')->assertSee('Badan Kehormatan (BK)')->assertSee('Ketua')->assertSee('0 kali');
+        $u = UnitKerja::create(['nama' => 'Komite I', 'deskripsi' => 'Komite pertama', 'alat_kelengkapan_id' => AlatKelengkapan::where('nama', 'Komite I')->value('id')]);
+        $this->actingAs($this->admin)->get('/view-unit-kerja/' . $u->id)->assertOk()->assertSee('Komite pertama')->assertSee('0 rapat');
+        $r = \App\Models\RuangRapat::create(['nama' => 'Kutai', 'gedung' => 'B', 'lantai' => '3']);
+        $this->actingAs($this->admin)->get('/view-ruang-rapat/' . $r->id)->assertOk()->assertSee('Gedung B · Lantai 3')->assertSee('Belum ada jadwal mendatang.');
+        $this->actingAs($this->admin)->get('/anggota-dpd')->assertSee('data-detail="/view-anggota-dpd/' . $a->id . '"', false)->assertDontSee('mdi-book-open-variant', false);
+        $this->actingAs($this->admin)->get('/view-ruang-rapat/99999')->assertNotFound();
+    }
 }

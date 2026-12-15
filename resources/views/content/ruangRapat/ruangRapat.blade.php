@@ -41,12 +41,12 @@
                                      <th>
                                          <h5 class="th-text">Lantai</h5>
                                      </th>
-                                     <th class="text-end">Aksi</th>
+                                     @if (auth()->user()?->role === 'admin')<th class="text-end">Aksi</th>@endif
                                  </tr>
                              </thead>
                              <tbody>
                                  @forelse($ruang as $item)
-                                 <tr>
+                                 <tr class="baris-detail" data-detail="/view-ruang-rapat/{{$item->id}}" data-judul="Data Ruang Rapat" tabindex="0" title="Klik untuk melihat detail">
                                      <td class="font-weight-bold">{{ $ruang->firstItem() + $loop->index }}</td>
                                      <td class="font-weight-bold">{{$item->nama}}</td>
                                      <td class="font-weight-bold">{{$item->gedung}}</td>
@@ -94,19 +94,6 @@
                  console.log(error);
              });
      })
-
-     function viewAnggota(id) {
-         axios.get('/viewAnggota/' + id)
-             .then(function(response) {
-                 $('.modal-title').html("Data Anggota");
-                 $(".modal-dialog").removeClass('modal-xl');
-                 $('.modal-body').html(response.data);
-                 $('#myModal').modal('show');
-             })
-             .catch(function(error) {
-                 console.log(error);
-             });
-     }
 
      function editRuangRapat(id) {
          axios.get('/edit-ruang-rapat/' + id)

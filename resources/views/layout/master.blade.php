@@ -332,8 +332,8 @@
 
             // Skeleton modal: modal langsung terbuka dengan kerangka konten selama isi
             // form/detail dimuat dari server, lalu diganti isi asli (dipasang oleh view).
-            const MODAL_URL = /^\/?(createRisalah|editRisalah|exportRisalah|imporRisalah|createAnggota|editAnggota|viewAnggota|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|create-anggota-dpd|edit-anggota-dpd|impor-anggota-dpd|viewMasaSidang|anggota\/\d+\/(cuti|dinas-luar))(\/|\?|$)/;
-            const SMALL_URL = /^\/?(create-anggota-dpd|edit-anggota-dpd|impor-anggota-dpd|viewAnggota|anggota\/\d+\/(cuti|dinas-luar)|exportRisalah|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|viewMasaSidang)(\/|\?|$)/;
+            const MODAL_URL = /^\/?(createRisalah|editRisalah|exportRisalah|imporRisalah|createAnggota|editAnggota|viewAnggota|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|create-anggota-dpd|edit-anggota-dpd|impor-anggota-dpd|viewMasaSidang|view-anggota-dpd|view-unit-kerja|view-ruang-rapat|anggota\/\d+\/(cuti|dinas-luar))(\/|\?|$)/;
+            const SMALL_URL = /^\/?(create-anggota-dpd|edit-anggota-dpd|impor-anggota-dpd|viewAnggota|anggota\/\d+\/(cuti|dinas-luar)|exportRisalah|create-unit-kerja|edit-unit-kerja|create-ruang-rapat|edit-ruang-rapat|viewMasaSidang|view-anggota-dpd|view-unit-kerja|view-ruang-rapat)(\/|\?|$)/;
             const skeletonHtml = (rows) => '<div class="modal-skeleton" aria-hidden="true">' +
                 Array.from({
                     length: rows
@@ -1070,6 +1070,23 @@
         </button>
     </div>
 
+    <script>
+        // Detail ringkas: klik baris tabel ber-data-detail (semua halaman Data Pendukung)
+        function lihatDetail(url, judul) {
+            axios.get(url).then(r => {
+                $('#myModal .modal-title').html(judul);
+                $('#myModal .modal-dialog').removeClass('modal-xl');
+                $('#myModal .modal-body').html(r.data);
+                $('#myModal').modal('show');
+            }).catch(() => Swal.fire({ icon: 'error', title: 'Gagal', text: 'Detail tidak dapat dimuat.', timer: 2200, showConfirmButton: false }));
+        }
+        $(document).on('click keydown', 'tr.baris-detail', function (e) {
+            if (e.type === 'keydown' && e.key !== 'Enter') return;
+            if ($(e.target).closest('button, a, input, select, textarea, label, .btn, .dropdown-menu').length) return;
+            if (e.type === 'click' && String(window.getSelection?.() || '').trim() !== '') return; // sedang menyeleksi teks
+            lihatDetail(this.dataset.detail, this.dataset.judul || 'Detail');
+        });
+    </script>
     @stack('scripts')
 </body>
 

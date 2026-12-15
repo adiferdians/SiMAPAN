@@ -50,7 +50,7 @@
                              </thead>
                              <tbody>
                                  @forelse($anggota as $item)
-                                 <tr>
+                                 <tr class="baris-detail" data-detail="/viewAnggota/{{$item->id}}" data-judul="Data Anggota" tabindex="0" title="Klik untuk melihat detail">
                                      <td class="font-weight-bold">{{ $anggota->firstItem() + $loop->index }}</td>
                                      <td class="font-weight-bold">{{$item->nama}}</td>
                                      <td class="font-weight-bold">{{$item->nip}}</td>
@@ -71,7 +71,6 @@
                                          <button type="button" class="btn btn-action btn-outline-warning" onclick="cutiAnggota({{$item->id}})" title="Jadwal cuti" aria-label="Jadwal cuti"><i class="mdi mdi-calendar-remove-outline"></i></button>
                                          <button type="button" class="btn btn-action btn-outline-dl" onclick="dinasLuarAnggota({{$item->id}})" title="Jadwal dinas luar" aria-label="Jadwal dinas luar"><i class="mdi mdi-briefcase-outline"></i></button>
                                          @endif
-                                         <button type="button" class="btn btn-action btn-outline-secondary" onclick="viewAnggota({{$item->id}})" title="Lihat detail" aria-label="Lihat detail"><i class="mdi mdi-book-open-variant"></i></button>
                                          @if (auth()->user()?->role === 'admin')
                                          <button type="button" class="btn btn-action btn-outline-danger" onclick="deleteAnggota({{$item->id}})" title="Hapus" aria-label="Hapus"><i class="mdi mdi-delete-forever"></i></button>
                                          @endif
@@ -113,19 +112,6 @@
                  console.log(error);
              });
      })
-
-     function viewAnggota(id) {
-         axios.get('/viewAnggota/' + id)
-             .then(function(response) {
-                 $('.modal-title').html("Data Anggota");
-                 $(".modal-dialog");
-                 $('.modal-body').html(response.data);
-                 $('#myModal').modal('show');
-             })
-             .catch(function(error) {
-                 console.log(error);
-             });
-     }
 
      function cutiAnggota(id) {
          axios.get('/anggota/' + id + '/cuti')

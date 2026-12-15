@@ -59,7 +59,7 @@
                             </thead>
                             <tbody>
                                 @forelse ($data as $a)
-                                <tr>
+                                <tr class="baris-detail" data-detail="/view-anggota-dpd/{{ $a->id }}" data-judul="Data Anggota DPD" tabindex="0" title="Klik untuk melihat detail">
                                     <td>{{ $data->firstItem() + $loop->index }}</td>
                                     <td class="dpd-no">{{ $a->no_anggota ?: '–' }}</td>
                                     <td class="table-text dpd-nama"><strong>{!! nl2br(e(wordwrap($a->nama, 40, "\n"))) !!}</strong>@if ($a->keterangan)<small class="d-block text-muted">{{ $a->keterangan }}</small>@endif</td>
@@ -83,7 +83,7 @@
                                 </tr>
                                 @empty
                                 <tr class="table-empty-row">
-                                    <td colspan="{{ $admin ? 7 : 6 }}">
+                                    <td colspan="7">
                                         <div class="table-empty">
                                             <i class="mdi mdi-account-search-outline"></i>
                                             <p>{{ $cari !== '' || $pilihAlkel ? 'Tidak ada anggota yang cocok.' : 'Belum ada data Anggota DPD. Tambahkan satu per satu atau impor dari Excel.' }}</p>
