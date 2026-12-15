@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Notifications\PasswordMasihNip;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
@@ -23,6 +25,13 @@ class AuthController extends Controller
             $request->session()->regenerate();
             $user = Auth::user();
 
+            // Peringatan (tidak memblokir) bila password masih sama dengan NIP
+            $passwordMasihNip = $user->passwordMasihNip();
+            if ($passwordMasihNip) {
+                $user->unreadNotifications()->where('type', PasswordMasihNip::class)->delete();
+                $user->notify(new PasswordMasihNip());
+                $request->session()->flash('peringatan_password', true);
+            }
 
             return response()->json([
                 'OUT_STAT' => true,
@@ -31,6 +40,7 @@ class AuthController extends Controller
                     'name' => $user->nama,
                     'role' => $user->role,
                 ],
+                'PERINGATAN_PASSWORD' => $passwordMasihNip,
             ]);
         }
 

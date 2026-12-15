@@ -129,6 +129,8 @@ class AnggotaController extends Controller
         }
 
         $anggota->update(['password' => Hash::make($request->passwordBaru)]);
+        // Peringatan "password masih NIP" tidak berlaku lagi
+        $anggota->notifications()->where('type', \App\Notifications\PasswordMasihNip::class)->delete();
 
         return $this->ok('Password anda berhasil diubah', null, 201);
     }
