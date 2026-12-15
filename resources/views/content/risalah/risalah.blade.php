@@ -190,8 +190,7 @@
                                         @endphp
                                         <div class="{{ $loop->remaining < 2 ? 'dropup' : 'dropdown' }}" style="position: relative !important;">
                                             <button type="button" class="btn {{ $btnStatusClass }} dropdown-toggle rs-status-btn"
-                                                data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Ubah status: {{ $item->status }}"
-                                                @disabled(! $admin && $item->status === 'Risalah Validasi') @if (! $admin && $item->status === 'Risalah Validasi') title="Sudah divalidasi admin" @endif>
+                                                data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Ubah status: {{ $item->status }}">
                                                 {{ $item->status }}
                                             </button>
                                             <div class="dropdown-menu shadow-sm">

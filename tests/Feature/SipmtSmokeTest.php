@@ -419,29 +419,4 @@ class SipmtSmokeTest extends TestCase
         $this->asAdmin()->postJson("/delete-unit-kerja/{$unit->id}")->assertOk();
         $this->asAdmin()->postJson("/deleteAnggota/{$lain->id}")->assertOk();
     }
-
-    public function test_validasi_risalah_hanya_oleh_admin(): void
-    {
-        $biasa = $this->makeAnggota();
-        $risalah = $this->makeRisalah(['status' => 'Perekaman']);
-
-        // Status biasa tetap boleh diubah anggota
-        $this->asAnggota($biasa)->postJson("/risalah/changeStatus/{$risalah->id}", ['status' => 'Belum Terlaksana'])->assertStatus(201);
-        $this->assertSame('Belum Terlaksana', $risalah->fresh()->status);
-
-        // Menaikkan ke Validasi ditolak
-        $risalah->update(['status' => 'Risalah Sementara']);
-        $this->asAnggota($biasa)->postJson("/risalah/changeStatus/{$risalah->id}", ['status' => 'Risalah Validasi'])
-            ->assertStatus(403)->assertJson(['success' => false]);
-        $this->assertSame('Risalah Sementara', $risalah->fresh()->status);
-
-        // Membatalkan validasi juga ditolak
-        $risalah->update(['status' => 'Risalah Validasi']);
-        $this->asAnggota($biasa)->postJson("/risalah/changeStatus/{$risalah->id}", ['status' => 'Belum Terlaksana'])->assertStatus(403);
-        $this->assertSame('Risalah Validasi', $risalah->fresh()->status);
-
-        // Admin boleh
-        $this->asAdmin()->postJson("/risalah/changeStatus/{$risalah->id}", ['status' => 'Belum Terlaksana'])->assertStatus(201);
-        $this->assertSame('Belum Terlaksana', $risalah->fresh()->status);
-    }
 }

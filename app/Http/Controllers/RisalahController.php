@@ -171,13 +171,6 @@ class RisalahController extends Controller
         }
 
         $risalah = Risalah::findOrFail($id);
-        // Validasi (dan membatalkannya) hanya boleh dilakukan admin
-        $libatkanValidasi = $request->status === Risalah::STATUS_VALIDASI || $risalah->status === Risalah::STATUS_VALIDASI;
-        if ($libatkanValidasi && $request->status !== $risalah->status && ! Auth::user()?->isAdmin()) {
-            $pesan = 'Hanya admin yang dapat memvalidasi risalah atau membatalkan validasinya.';
-
-            return response()->json(['success' => false, 'message' => $pesan, 'messages' => $pesan], 403);
-        }
         if (Risalah::wajibPerekam($request->status) && $risalah->petugasPeran('perekam')->isEmpty()) {
             $pesan = 'Isi perekam terlebih dahulu (menu Ubah) sebelum status diubah ke ' . $request->status . '.';
 
