@@ -35,7 +35,7 @@ class AnggotaController extends Controller
         }
 
         if ($error = $this->validateJson($request->all(), [
-            'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+            'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048|dimensions:max_width=4000,max_height=4000',
             'nama'        => 'required',
             'nip'         => 'required',
             'telepon'     => 'required',
@@ -69,7 +69,8 @@ class AnggotaController extends Controller
         try {
             if ($request->hasFile('foto_profil')) {
                 $file = $request->file('foto_profil');
-                $filename = time() . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
+                // Nama acak + ekstensi dari isi file (bukan nama/ekstensi kiriman pengguna)
+                $filename = $file->hashName();
                 $file->storeAs('profile', $filename, 'public');
                 $anggota->foto_profil = $filename;
             }
@@ -128,6 +129,8 @@ class AnggotaController extends Controller
         }
 
         $anggota->update(['password' => Hash::make($request->passwordBaru)]);
+        // Peringatan "password masih NIP" tidak berlaku lagi
+        $anggota->notifications()->where('type', \App\Notifications\PasswordMasihNip::class)->delete();
 
         return $this->ok('Password anda berhasil diubah', null, 201);
     }

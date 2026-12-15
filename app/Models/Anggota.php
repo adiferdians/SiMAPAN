@@ -76,6 +76,14 @@ class Anggota extends Authenticatable
         return $this->ketidakhadiran()->where('jenis', CutiAnggota::DINAS_LUAR);
     }
 
+    /** Password masih sama dengan NIP (password awal belum diganti) */
+    public function passwordMasihNip(): bool
+    {
+        $nip = trim((string) $this->nip);
+
+        return $nip !== '' && $this->password && \Illuminate\Support\Facades\Hash::check($nip, $this->password);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';

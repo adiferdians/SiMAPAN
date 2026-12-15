@@ -17,7 +17,8 @@ class NotifikasiController extends Controller
                 'judul'   => $n->data['judul'] ?? 'Notifikasi',
                 'pesan'   => $n->data['pesan'] ?? '',
                 'tgl'     => $n->data['tgl'] ?? null,
-                'url'     => isset($n->data['tgl']) ? url('/risalah?dari=' . $n->data['tgl'] . '&sampai=' . $n->data['tgl']) : null,
+                'url'     => isset($n->data['url']) ? url($n->data['url'])
+                    : (isset($n->data['tgl']) ? url('/risalah?dari=' . $n->data['tgl'] . '&sampai=' . $n->data['tgl']) : null),
                 'dibaca'  => (bool) $n->read_at,
                 'waktu'   => $n->created_at->locale('id')->diffForHumans(),
             ]),

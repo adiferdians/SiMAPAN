@@ -1088,6 +1088,24 @@
         });
     </script>
     @stack('scripts')
+    @if (session('peringatan_password'))
+    {{-- Muncul sekali setelah login selama password masih sama dengan NIP --}}
+    <script>
+        window.addEventListener('load', function() {
+            if (!window.Swal) return;
+            Swal.fire({
+                icon: 'warning',
+                title: @json(\App\Notifications\PasswordMasihNip::JUDUL),
+                text: @json(\App\Notifications\PasswordMasihNip::PESAN),
+                showCancelButton: true,
+                confirmButtonText: 'Ganti sekarang',
+                cancelButtonText: 'Nanti',
+            }).then(function(r) {
+                if (r.isConfirmed) window.location.href = '/profil#keamanan';
+            });
+        });
+    </script>
+    @endif
 </body>
 
 </html>

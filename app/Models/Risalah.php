@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Support\HtmlAman;
 
 class Risalah extends Model
 {
@@ -159,6 +160,18 @@ class Risalah extends Model
             }
             $risalah->statusLogs()->delete();
         });
+    }
+
+    /**
+     * Agenda berisi HTML dari editor Quill. Dibersihkan saat disimpan dan saat dibaca
+     * (data lama ikut aman) agar tidak bisa menyisipkan script atau event handler.
+     */
+    protected function agenda(): Attribute
+    {
+        return Attribute::make(
+            get: fn ($v) => $v === null ? $v : HtmlAman::bersihkan($v),
+            set: fn ($v) => $v === null ? $v : HtmlAman::bersihkan($v),
+        );
     }
 
     /** tgl disimpan sebagai DATE (Y-m-d). */
