@@ -301,6 +301,35 @@
             </ol>
             @endif
         </section>
+
+        {{-- ===== Riwayat perubahan isi (info rapat, petugas, penyelesaian, file hasil) ===== --}}
+        <section class="rdp-sec">
+            <div class="rdp-sec-head"><h3>Riwayat perubahan</h3></div>
+            @if ($r->perubahans->isEmpty())
+            <p class="rdp-kosong">Belum ada perubahan isi risalah.</p>
+            @else
+            <ol class="rdp-riwayat rdp-perubahan" id="perubahanTimeline">
+                @foreach ($r->perubahans as $ubah)
+                <li>
+                    <span class="rdp-titik belum"></span>
+                    <div>
+                        <strong>{{ $ubah->label() }}</strong>
+                        <span class="rdp-nilai">
+                            @if ($ubah->kolom === 'lampiran')
+                            {{ $ubah->nilai_baru !== null ? 'Diunggah: ' . $ubah->nilai_baru : 'Dihapus: ' . $ubah->nilai_lama }}
+                            @elseif ($ubah->kolom === 'agenda')
+                            Agenda diubah
+                            @else
+                            {{ $ubah->tampil($ubah->nilai_lama) }} &rarr; {{ $ubah->tampil($ubah->nilai_baru) }}
+                            @endif
+                        </span>
+                        <small>{{ $ubah->nama_pengubah ?: 'Sistem' }} · {{ $ubah->created_at->locale('id')->isoFormat('D MMM YYYY, HH:mm') }}</small>
+                    </div>
+                </li>
+                @endforeach
+            </ol>
+            @endif
+        </section>
     </div>
 </div>
 

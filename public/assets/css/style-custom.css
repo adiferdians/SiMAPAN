@@ -4498,3 +4498,6 @@ tr.baris-detail { cursor: pointer; transition: background-color .15s ease; }
 tr.baris-detail:hover > td { background-color: rgba(75, 73, 172, .06) !important; }
 tr.baris-detail:focus-visible { outline: 2px solid #4B49AC; outline-offset: -2px; }
 tr.baris-detail td:last-child .btn { cursor: pointer; }
+
+/* Riwayat perubahan isi risalah */
+.rdp-perubahan .rdp-nilai { display: block; color: #3d4734; overflow-wrap: anywhere; }

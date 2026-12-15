@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Risalah;
 use App\Models\RisalahLampiran;
+use App\Models\RisalahPerubahan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -61,6 +62,8 @@ class LampiranController extends Controller
             'nama_pengunggah' => Auth::user()?->nama,
         ]);
 
+        RisalahPerubahan::catat($risalah, 'lampiran', null, $lampiran->nama_asli);
+
         return $this->ok('Lampiran berhasil diunggah', $this->format($lampiran), 201);
     }
 
@@ -83,6 +86,9 @@ class LampiranController extends Controller
 
         Storage::disk('local')->delete($lampiran->path);
         $lampiran->delete();
+        if ($risalah = Risalah::withTrashed()->find($lampiran->risalah_id)) {
+            RisalahPerubahan::catat($risalah, 'lampiran', $lampiran->nama_asli, null);
+        }
 
         return $this->ok('Lampiran dihapus');
     }

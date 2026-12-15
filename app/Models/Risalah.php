@@ -70,6 +70,9 @@ class Risalah extends Model
         'validator' => ['validator'],
     ];
 
+    /** Kolom yang perubahannya dicatat di riwayat perubahan (petugas & file hasil dicatat terpisah) */
+    public const KOLOM_RIWAYAT = ['rapat', 'agenda', 'tgl', 'jam', 'unit_kerja', 'tempat', 'tgl_selesai', 'durasi_menit'];
+
     /** Kata yang bukan nama orang di kolom petugas lama */
     private const BUKAN_NAMA = ['barengan', 'internal', 'mandiri', '-', 'tidak ada'];
 
@@ -152,13 +155,23 @@ class Risalah extends Model
             }
         });
 
-        // Hapus permanen: ikut bersihkan file lampiran & riwayat status
+        // Riwayat perubahan isi (siapa mengubah apa & kapan). Status dicatat terpisah di RisalahStatusLog.
+        static::updated(function (Risalah $r) {
+            foreach (array_keys($r->getChanges()) as $kolom) {
+                if (in_array($kolom, self::KOLOM_RIWAYAT, true)) {
+                    RisalahPerubahan::catat($r, $kolom, $r->getOriginal($kolom), $r->getAttribute($kolom));
+                }
+            }
+        });
+
+        // Hapus permanen: ikut bersihkan file lampiran & riwayat status/perubahan
         static::forceDeleted(function (Risalah $risalah) {
             foreach ($risalah->lampirans()->get() as $l) {
                 \Illuminate\Support\Facades\Storage::disk('local')->delete($l->path);
                 $l->delete();
             }
             $risalah->statusLogs()->delete();
+            $risalah->perubahans()->delete();
         });
     }
 
@@ -289,6 +302,7 @@ class Risalah extends Model
      */
     public function aturPetugas(string $peran, array $orang): void
     {
+        $lama = $this->namaPetugasPeran($peran);
         $this->pindahkanPetugasLama();
         $this->petugas()->where('peran', $peran)->delete();
         foreach (self::unikOrang($orang) as $i => $o) {
@@ -296,15 +310,33 @@ class Risalah extends Model
         }
         $this->unsetRelation('petugas');
         $this->ringkasPetugas();
+        $this->catatPerubahanPetugas($peran, $lama);
     }
 
     public function tambahPetugas(string $peran, ?int $id, string $nama): void
     {
+        $lama = $this->namaPetugasPeran($peran);
         $this->pindahkanPetugasLama();
         $urutan = (int) $this->petugas()->where('peran', $peran)->max('urutan') + 1;
         $this->petugas()->create(['anggota_id' => $id, 'nama' => $nama, 'peran' => $peran, 'urutan' => $urutan]);
         $this->unsetRelation('petugas');
         $this->ringkasPetugas();
+        $this->catatPerubahanPetugas($peran, $lama);
+    }
+
+    /** Nama petugas satu peran (untuk riwayat perubahan) */
+    private function namaPetugasPeran(string $peran): array
+    {
+        return $this->exists ? $this->petugasPeran($peran)->pluck('nama')->map(fn ($n) => trim((string) $n))->filter()->values()->all() : [];
+    }
+
+    /** Catat pergantian petugas, kecuali saat risalah baru dibuat (isi awal, bukan perubahan) */
+    private function catatPerubahanPetugas(string $peran, array $lama): void
+    {
+        if ($this->wasRecentlyCreated) {
+            return;
+        }
+        RisalahPerubahan::catat($this, $peran, $lama, $this->namaPetugasPeran($peran));
     }
 
     /**
@@ -441,6 +473,11 @@ class Risalah extends Model
     public function statusLogs()
     {
         return $this->hasMany(RisalahStatusLog::class)->latest('id');
+    }
+
+    public function perubahans()
+    {
+        return $this->hasMany(RisalahPerubahan::class)->latest('id');
     }
 
     public function lampirans()
