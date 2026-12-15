@@ -211,6 +211,7 @@
         $('#upSubjudul').text('Daftar urut pembicara');
     };
     function antre(op) {
+        if (!op.otomatis) diubah = true; // perubahan oleh pengguna (bukan isian otomatis)
         if (op.jenis === 'kepala') antrean = antrean.filter(o => o.jenis !== 'kepala' || o.terkirim);
         if (op.jenis === 'urut') antrean = antrean.filter(o => o.jenis !== 'urut' || o.terkirim);
         if (op.jenis === 'baris') {
@@ -248,9 +249,12 @@
     }
     window.addEventListener('online', proses);
     // ---- Konfirmasi meninggalkan halaman (selalu; membuka lagi butuh langkah tambahan) ----
-    let pergi = false;
+    // Konfirmasi hanya bila ada isi yang dibuat pengguna: sudah ada pembicara, ada perubahan di sesi ini,
+    // atau masih ada yang belum terkirim. Dokumen kosong / hanya hasil "Ambil dari risalah" tanpa perubahan: langsung pergi.
+    let pergi = false, diubah = false;
+    const perluKonfirmasi = () => !pergi && (antrean.length > 0 || st.baris.length > 0 || diubah);
     const keluar = url => { pergi = true; location.href = url; };
-    window.addEventListener('beforeunload', e => { if (pergi) return; e.preventDefault(); e.returnValue = ''; });
+    window.addEventListener('beforeunload', e => { if (!perluKonfirmasi()) return; e.preventDefault(); e.returnValue = ''; });
     document.addEventListener('click', function(e) {
         const a = e.target.closest('a[href]');
         if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -259,6 +263,7 @@
         if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
         const url = new URL(a.href, location.href);
         if (url.pathname === location.pathname && url.search === location.search) return;
+        if (!perluKonfirmasi()) { pergi = true; return; }
         e.preventDefault(); e.stopImmediatePropagation();
         const tertunda = antrean.length;
         Swal.fire({
@@ -313,8 +318,6 @@
                 ${BOLEH ? `<span class="up-aksi-baris">
                     <button type="button" class="up-ikon${kunciBaris(b) === kunciKetua() ? ' aktif' : ''}" data-aksi="ketua" title="${kunciBaris(b) === kunciKetua() ? 'Batalkan sebagai ketua rapat' : 'Jadikan ketua rapat'}" aria-label="Jadikan ketua rapat: ${esc(b.nama)}"><i class="mdi mdi-gavel"></i></button>
                     <button type="button" class="up-ikon" data-aksi="sisip" title="Sisipkan pembicara setelah baris ini" aria-label="Sisipkan setelah no. ${i + 1}"><i class="mdi mdi-table-row-plus-after"></i></button>
-                    <button type="button" class="up-ikon" data-aksi="naik" title="Naik" aria-label="Naikkan no. ${i + 1}" ${i === 0 ? 'disabled' : ''}><i class="mdi mdi-arrow-up"></i></button>
-                    <button type="button" class="up-ikon" data-aksi="turun" title="Turun" aria-label="Turunkan no. ${i + 1}" ${i === st.baris.length - 1 ? 'disabled' : ''}><i class="mdi mdi-arrow-down"></i></button>
                     <button type="button" class="up-ikon hapus" data-aksi="hapus" title="Hapus" aria-label="Hapus no. ${i + 1}"><i class="mdi mdi-close"></i></button>
                 </span>` : ''}
             </li>`);
@@ -718,12 +721,12 @@
             const a = kolom('#upTahun', d.tahun, lama?.tahun), b = kolom('#upMasa', d.masa, lama?.masa);
             masaAuto = { tgl, masa: d.masa, tahun: d.tahun };
             $('#upMasaKet').toggleClass('d-none', !(a || b));
-            if (ubah) simpanKepala(true);
+            if (ubah) simpanKepala(true, true);
         }).catch(() => {});
     }
 
     let tundaKepala;
-    function simpanKepala(segera) {
+    function simpanKepala(segera, otomatis) {
         clearTimeout(tundaKepala);
         const kirim = () => {
             const isi = {};
@@ -735,7 +738,7 @@
             isi.ketua_rapat = st.kepala.ketua[0] ? { id: st.kepala.ketua[0].id || null, nama: st.kepala.ketua[0].nama } : null;
             isi.keterangan_tetap = st.kepala.keterangan_tetap;
             $('#upJudul').text(isi.nama_rapat || 'Daftar Urut Pembicara');
-            antre({ jenis: 'kepala', data: isi });
+            antre({ jenis: 'kepala', data: isi, otomatis: !!otomatis });
         };
         segera ? kirim() : (tundaKepala = setTimeout(kirim, 700));
     }

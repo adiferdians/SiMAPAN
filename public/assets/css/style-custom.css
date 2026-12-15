@@ -4153,7 +4153,7 @@ body.rd-buka .bk-widget { display: none; }
 /* Layar dengan mouse: tombol aksi baris muncul saat disorot/fokus agar nama panjang tidak terpotong */
 @media (hover: hover) and (min-width: 576px) {
     .up-aksi-baris { width: 0; overflow: hidden; transition: width .15s ease; }
-    .up-baris:hover .up-aksi-baris, .up-baris:focus-within .up-aksi-baris { width: 128px; }
+    .up-baris:hover .up-aksi-baris, .up-baris:focus-within .up-aksi-baris { width: 96px; }
 }
 body.up-aktif .bk-widget { display: none; }
 .up-chip.lebih { border-style: dashed; background: #fff; color: #4a5543; }
