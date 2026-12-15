@@ -12,8 +12,10 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // Pengingat H-1 untuk petugas rapat (aktifkan Task Scheduler: php artisan schedule:run tiap menit)
-        $schedule->command('risalah:kirim-pengingat')->dailyAt('15:00');
+        // Pengingat untuk petugas rapat. Butuh scheduler aktif: php artisan schedule:run tiap menit
+        // (Linux/aaPanel: cron "* * * * * cd /path/simapan && php artisan schedule:run"; Windows: Task Scheduler).
+        $schedule->command('risalah:kirim-pengingat')->dailyAt('15:00');              // H-1
+        $schedule->command('risalah:kirim-pengingat --sejam')->everyFiveMinutes();    // 1 jam sebelum rapat
     }
 
     /**

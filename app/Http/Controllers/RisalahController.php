@@ -143,7 +143,7 @@ class RisalahController extends Controller
 
     public function showRisalah($id)
     {
-        $r = Risalah::with(['statusLogs', 'lampirans', 'petugas'])->findOrFail($id);
+        $r = Risalah::with(['statusLogs', 'perubahans', 'lampirans', 'petugas'])->findOrFail($id);
 
         // Panel detail: lihat + ubah per bagian (info rapat, petugas, penyelesaian)
         return view('content.risalah.viewRisalah', $this->formOptions($r) + [
