@@ -34,9 +34,6 @@
                                          <h5 class="th-text">Nama</h5>
                                      </th>
                                      <th>
-                                         <h5 class="th-text">NIP</h5>
-                                     </th>
-                                     <th>
                                          <h5 class="th-text">Jabatan</h5>
                                      </th>
                                      <th>
@@ -53,7 +50,6 @@
                                  <tr class="baris-detail" data-detail="/viewAnggota/{{$item->id}}" data-judul="Data Anggota" tabindex="0" title="Klik untuk melihat detail">
                                      <td class="font-weight-bold">{{ $anggota->firstItem() + $loop->index }}</td>
                                      <td class="font-weight-bold">{{$item->nama}}</td>
-                                     <td class="font-weight-bold">{{$item->nip}}</td>
                                      <td class="font-weight-bold">{{$item->jabatan}}</td>
                                      <td>{{$item->telepon}} </td>
                                      @php [$stTeks, $stKelas, $stKet] = $item->penandaStatus(); @endphp
