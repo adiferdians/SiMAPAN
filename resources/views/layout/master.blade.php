@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="{{ asset('assets/vendors/mdi/css/materialdesignicons.min.css') }}">
 
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}?v={{ @filemtime(public_path('assets/css/style.css')) }}">
     <link rel="stylesheet" href="{{ asset('assets/css/style-custom.css') }}?v={{ @filemtime(public_path('assets/css/style-custom.css')) }}">
     <link rel="stylesheet" href="{{ asset('assets/css/swal-app.css') }}?v={{ @filemtime(public_path('assets/css/swal-app.css')) }}">
 </head>
@@ -288,8 +288,8 @@
     @endif
 
     <!-- Template Scripts -->
-    <script src="{{ asset('assets/js/off-canvas.js') }}"></script>
-    <script src="{{ asset('assets/js/template.js') }}"></script>
+    <script src="{{ asset('assets/js/off-canvas.js') }}?v={{ @filemtime(public_path('assets/js/off-canvas.js')) }}"></script>
+    <script src="{{ asset('assets/js/template.js') }}?v={{ @filemtime(public_path('assets/js/template.js')) }}"></script>
 
     <!-- UI global: CSRF, progress bar AJAX, modal, transisi halaman -->
     <script>

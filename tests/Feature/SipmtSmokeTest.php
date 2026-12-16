@@ -82,6 +82,13 @@ class SipmtSmokeTest extends TestCase
         $this->get('/risalah')->assertRedirect();
     }
 
+    public function test_halaman_tidak_disimpan_cache_browser(): void
+    {
+        $cc = $this->asAdmin()->get('/anggota')->assertOk()->headers->get('Cache-Control');
+        $this->assertStringContainsString('no-store', $cc);
+        $this->assertStringContainsString('no-store', $this->get('/')->headers->get('Cache-Control'));
+    }
+
     public function test_login_berhasil_dan_gagal_serta_logout(): void
     {
         $this->postJson('/auth', ['email' => 'admin@dpd.go.id', 'password' => 'salah'])
