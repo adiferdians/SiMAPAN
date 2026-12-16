@@ -126,33 +126,10 @@ class JadwalController extends Controller
     public function getMasaSidangList()
     {
         $list = MasaSidang::orderBy('id', 'asc')->get();
-        $defaultActiveId = 1;
-
-        $tglJadwal = Risalah::max('tgl');
-
-        if ($tglJadwal) {
-
-            foreach ($list as $ms) {
-                if ($ms->start_date) {
-                    $start = $ms->start_date;
-                    $end = $ms->end_date ?: Carbon::now()->toDateString();
-
-                    if ($tglJadwal >= $start && $tglJadwal <= $end) {
-                        $defaultActiveId = $ms->id;
-                        break;
-                    }
-                }
-            }
-        } else {
-            $lastConfigured = $list->whereNotNull('start_date')->last();
-            if ($lastConfigured) {
-                $defaultActiveId = $lastConfigured->id;
-            }
-        }
 
         return response()->json([
             'data' => $list,
-            'default_active_id' => $defaultActiveId
+            'default_active_id' => MasaSidang::idAktifDefault(),
         ]);
     }
 

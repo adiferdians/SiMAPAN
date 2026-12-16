@@ -57,6 +57,23 @@ class MasaSidang extends Model
         ];
     }
 
+    /**
+     * Masa sidang yang tab-nya aktif otomatis di halaman Jadwal:
+     * masa sidang yang sedang berjalan hari ini (termasuk masa reses sesudahnya),
+     * yaitu masa sidang terakhir yang tanggal mulainya sudah lewat.
+     * Bila belum ada yang dimulai, ambil masa sidang bertanggal paling awal; bila belum ada tanggal sama sekali, MS pertama.
+     */
+    public static function idAktifDefault($hariIni = null): ?int
+    {
+        $hariIni = Carbon::parse($hariIni ?? now())->toDateString();
+        $daftar = static::daftarBertanggal();
+
+        $berjalan = $daftar->filter(fn ($m) => Carbon::parse($m->start_date)->toDateString() <= $hariIni)->last();
+        $pilihan = $berjalan ?? $daftar->first();
+
+        return $pilihan?->id ?? static::orderBy('id')->value('id');
+    }
+
     /** Batasi query risalah ke rentang masa sidang ini (termasuk reses sesudahnya) */
     public function terapkanRentang($query, ?Collection $daftar = null)
     {

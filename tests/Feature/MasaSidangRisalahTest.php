@@ -102,4 +102,27 @@ class MasaSidangRisalahTest extends TestCase
         $f = $r->fresh();
         $this->assertSame(['Masa Reses I 2026/2027', $this->admin->id, 'Admin'], [$f->masa_sidang, $f->validator_id, $f->validator]);
     }
+
+    public function test_tab_jadwal_aktif_mengikuti_masa_sidang_berjalan(): void
+    {
+        $ms1 = MasaSidang::where('nama', 'MS I')->value('id');
+        $ms2 = MasaSidang::where('nama', 'MS II')->value('id');
+        // Risalah di masa depan tidak boleh menggeser tab aktif
+        $this->simpan('2027-03-01');
+
+        $this->travelTo('2026-09-01');
+        $this->actingAs($this->admin)->getJson('/getMasaSidangList')->assertOk()->assertJsonPath('default_active_id', $ms1);
+
+        // Masa reses sesudah MS I tetap masuk MS I
+        $this->travelTo('2026-10-20');
+        $this->actingAs($this->admin)->getJson('/getMasaSidangList')->assertJsonPath('default_active_id', $ms1);
+
+        // Sesudah MS II selesai: masa sidang terakhir = MS II
+        $this->travelTo('2026-12-16');
+        $this->actingAs($this->admin)->getJson('/getMasaSidangList')->assertJsonPath('default_active_id', $ms2);
+
+        // Sebelum ada masa sidang yang dimulai: yang paling awal
+        $this->travelTo('2026-01-01');
+        $this->actingAs($this->admin)->getJson('/getMasaSidangList')->assertJsonPath('default_active_id', $ms1);
+    }
 }
