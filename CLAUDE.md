@@ -2,11 +2,65 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Tentang aplikasi
+## Ringkasan projek
 
-SIMAPAN (nama lama: SIPMT, masih dipakai di nama tes) adalah aplikasi Laravel 10 / PHP 8.1+ untuk Setjen DPD RI: jadwal perekaman rapat, penugasan pegawai, alur transkripsi sampai validasi risalah, dan daftar urut pembicara (DOCX/PDF). `README.md` hanya bawaan Laravel.
+**Tujuan dan pengguna**
+- SIMAPAN (nama lama: SIPMT, masih muncul di komentar, tes, dan kaki file ekspor) mengelola jadwal perekaman rapat, penugasan, dan penyelesaian risalah DPD RI, dari rapat dijadwalkan sampai risalah tervalidasi.
+- Dipakai pegawai unit risalah Setjen DPD RI dengan dua role: `anggota` (petugas) dan `admin`.
 
-Teks UI, komentar, pesan error, nama tes, dan sebagian besar nama method/variabel memakai Bahasa Indonesia. Ikuti kebiasaan ini.
+**Stack** (versi terkunci di `composer.lock` / URL CDN)
+- PHP 8.1+, Laravel 10.49, MySQL/MariaDB.
+- maatwebsite/excel 3.1 dengan PhpSpreadsheet 1.30 (impor/ekspor), dompdf 3.1 (PDF), PHPUnit 10.5.
+- FullCalendar 6.1, Tabulator 6.7, Quill 1.3, flatpickr 4.6; axios dan SweetAlert2 dimuat tanpa versi terkunci penuh.
+
+**Folder penting**
+- `app/Http/Controllers`: satu controller per menu.
+- `app/Models`: relasi dan aturan bisnis.
+- `app/Services`: pembaca Excel risalah dan pembuat dokumen urutan pembicara.
+- `app/Support`: pembersih HTML.
+- `app/Exports`: format Excel ekspor risalah.
+- `app/Console/Commands`, `app/Notifications`: impor lewat CLI, pengingat, dan notifikasi.
+- `database/migrations`: skema sekaligus pemindahan data lama (petugas, tanggal, masa sidang) dan isi awal alat kelengkapan.
+- `resources/views/content/<menu>`: halaman dan potongan modal; `_form*.blade.php` dipakai bersama oleh tambah dan ubah.
+- `tests/Feature`: tes per fitur; `SipmtSmokeTest` mencakup alur utama semua menu.
+
+**Fitur**
+- Dashboard: statistik harian, kalender rapat, dan widget Kinerja (beban tugas per pegawai per masa sidang).
+- Risalah: tambah/ubah, filter, panel detail, cek bentrok ruang/perekam/cuti, bagikan ke WhatsApp.
+- Penyelesaian: durasi, tanggal selesai, validator, lampiran PDF/DOCX, riwayat status dan perubahan.
+- Impor Excel dengan pratinjau dan pemetaan nama (admin); ekspor Excel per rentang tanggal.
+- Jadwal: tabel baca-saja per masa sidang atau tahun; admin mengatur periode masa sidang.
+- Urutan Pembicara: pencatatan giliran bicara, ketua rapat, keterangan, unduh DOCX/PDF.
+- Data pendukung: Anggota Risalah, Anggota DPD (dengan impor Excel), Unit Kerja, Ruang Rapat.
+- Cuti dan dinas luar per periode; tampil di form jadwal dan dashboard.
+- Notifikasi lonceng: pengingat H-1 dan 1 jam sebelum rapat (email opsional), peringatan password masih NIP.
+- Profil, ganti password, dan Data Terhapus (admin).
+
+**Alur data utama**
+- Risalah: form modal atau file Excel -> validasi dan pencocokan nama ke master -> cek bentrok (hanya form; HTTP 409, dapat dikonfirmasi) -> simpan risalah + petugas + riwayat dalam satu transaksi -> tampil di Risalah, Jadwal, Dashboard, dan ekspor.
+- Penyelesaian: status dinaikkan bertahap -> tanggal dan validator terisi otomatis -> hasil diunggah sebagai lampiran.
+- Urutan pembicara: ketik atau "Ambil dari risalah" -> antrean browser -> simpan per perubahan -> DOCX/PDF.
+
+**Menjalankan, build, dan tes**
+- Lihat "Perintah" di bawah. Tidak ada langkah build frontend, dan repo tidak memiliki CI, jadi tes dijalankan manual.
+- Ekstensi PHP `zip` wajib untuk Excel dan DOCX. Email pengingat aktif dengan `PENGINGAT_EMAIL=true` (belum ada di `.env.example`) dan `MAIL_*` yang benar.
+
+**Konvensi**
+- Teks UI, komentar, pesan error, dan nama method/variabel domain memakai Bahasa Indonesia; ikuti ini. Istilah Laravel (`index`, `store`, `destroy`) tetap.
+- Validasi ditulis di controller, tanpa Form Request, Policy, atau repository. Semua perubahan data lewat `POST`, termasuk hapus.
+- Bentuk URL campuran: camelCase di menu lama (`/storeRisalah`), kebab-case di menu baru (`/urutan-pembicara`).
+- UI: hijau `#548f12`, ikon `mdi`, form `agf-*`, dialog dan toast lewat `Swal.fire`, detail dibuka dengan klik baris (`baris-detail` + `partials/detail.blade.php`), pilihan banyak petugas dengan `agf-multi`.
+- Prefiks CSS per fitur: `up-` urutan pembicara, `rdp-`/`rs-` risalah, `bk-` kinerja, `imp-` impor.
+
+**Belum selesai / perlu dirapikan**
+- Tidak ada penanda `TODO`/`FIXME` di kode; daftar ini hasil membaca kode.
+- Masa sidang hanya menyimpan satu tahun sidang. Mengisi periode tahun berikutnya menimpa yang lama, dan label semua risalah tahun sebelumnya ikut berubah menjadi "Masa Reses".
+- Login tidak memeriksa `status`, sehingga pegawai `nonaktif` masih bisa masuk.
+- `storeRisalah` tidak membatasi siapa yang boleh mengubah: semua pengguna yang login bisa mengubah risalah mana pun.
+- Tombol "Input Data" di Anggota Risalah tampil untuk non-admin, padahal server menolak penyimpanannya.
+- Dialog hapus Unit Kerja dan Ruang Rapat menyebut data tidak dapat dipulihkan, padahal masuk Data Terhapus.
+- Menu Unit Kerja tidak tersorot saat aktif: view memakai `@section('unit')`, layout menunggu `Unit`.
+- Kode sisa: view `anggota/ubahPassword` dan `urutanPembicara/index`, model/factory `User`, JS `#upCepat` di `catat.blade.php` (elemennya sudah tidak ada), dan belasan JS bawaan template di `public/assets/js`.
 
 ## Perintah
 
